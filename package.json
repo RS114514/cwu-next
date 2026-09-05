@@ -1,0 +1,22 @@
+{
+  "name": "cwu",
+  "version": "2.8.8",
+  "description": "春戊客户端 - 原版源码工程",
+  "private": true,
+  "author": {
+    "name": "Studio SEVENTEEN"
+  },
+  "main": "background.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "asar pack . app.asar"
+  },
+  "resolutions": {
+    "cheerio": "1.0.0-rc.5"
+  },
+  "devDependencies": {
+    "electron": "^22.0.0",
+    "@electron/asar": "^4.3.0"
+  },
+  "dependencies": {}
+}
