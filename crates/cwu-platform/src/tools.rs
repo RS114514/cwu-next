@@ -10,6 +10,11 @@ pub enum ToolLaunchError {
     Io(#[from] std::io::Error),
 }
 
+/// Returns `true` on Windows where legacy `.exe` companion tools (Neon, Presto, Random) can run.
+pub fn is_windows_only_tools_supported() -> bool {
+    cfg!(windows)
+}
+
 /// Checks `tools/<name>`, `resources/extra/tools/<name>`, and `extra/tools/<name>` relative to current exe.
 pub fn find_bundled_tool(exe_name: &str) -> Option<PathBuf> {
     let exe_dir = std::env::current_exe().ok()?.parent()?.to_path_buf();
@@ -21,13 +26,23 @@ pub fn find_bundled_tool(exe_name: &str) -> Option<PathBuf> {
     candidates.into_iter().find(|p| p.exists())
 }
 
-/// Returns `%LOCALAPPDATA%\Random` on Windows or `~/.local/share/Random` on Unix.
+/// Returns `%LOCALAPPDATA%\Random` on Windows, `~/Library/Application Support/Random` on macOS,
+/// or `~/.local/share/Random` on other Unix platforms.
 pub fn random_install_dir() -> Option<PathBuf> {
     #[cfg(windows)]
     {
         std::env::var_os("LOCALAPPDATA").map(|p| PathBuf::from(p).join("Random"))
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        std::env::var_os("HOME").map(|p| {
+            PathBuf::from(p)
+                .join("Library")
+                .join("Application Support")
+                .join("Random")
+        })
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
     {
         std::env::var_os("HOME").map(|p| PathBuf::from(p).join(".local").join("share").join("Random"))
     }

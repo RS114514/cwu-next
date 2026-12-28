@@ -20,7 +20,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{Manager, WebviewUrl, WebviewWindowBuilder, WindowEvent};
+use tauri::{Manager, RunEvent, WebviewUrl, WebviewWindowBuilder, WindowEvent};
 use tokio_util::sync::CancellationToken;
 
 fn main() {
@@ -83,7 +83,7 @@ fn main() {
     let ws_cancel = CancellationToken::new();
     let ws_cancel_setup = ws_cancel.clone();
 
-    tauri::Builder::default()
+    let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _argv, _cwd| {
             show_main_window(app);
         }))
@@ -136,6 +136,7 @@ fn main() {
 
             let _ = main_win.set_zoom(zoom);
             if !is_auto_launch {
+                #[cfg(not(target_os = "macos"))]
                 let _ = main_win.set_skip_taskbar(false);
                 let _ = main_win.show();
                 let _ = main_win.set_focus();
@@ -293,10 +294,28 @@ fn main() {
 
             Ok(())
         })
-        .run(tauri::generate_context!())
-        .expect("error while running cwu-tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building cwu-tauri application");
 
-    ws_cancel.cancel();
-    proxy.shutdown();
+    let mut proxy_opt = Some(proxy);
+    app.run(move |_app_handle, event| match event {
+        #[cfg(target_os = "macos")]
+        RunEvent::Reopen {
+            has_visible_windows,
+            ..
+        } => {
+            if !has_visible_windows {
+                show_main_window(_app_handle);
+            }
+        }
+        RunEvent::Exit => {
+            ws_cancel.cancel();
+            if let Some(p) = proxy_opt.take() {
+                p.shutdown();
+            }
+        }
+        _ => {}
+    });
+
     drop(rt);
 }

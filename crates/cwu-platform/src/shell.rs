@@ -41,7 +41,11 @@ pub fn show_item_in_folder(path: &Path) -> Result<(), ShellError> {
             .arg(format!("/select,{}", path.display()))
             .spawn()?;
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        Command::new("open").args(["-R"]).arg(path).spawn()?;
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
     {
         let target = path.parent().unwrap_or(path);
         open_path(target)?;

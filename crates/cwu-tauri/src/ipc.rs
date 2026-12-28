@@ -33,6 +33,7 @@ pub fn emit_ipc(app: &AppHandle, channel: &str, args: Vec<Value>) {
 
 pub fn show_main_window(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
+        #[cfg(not(target_os = "macos"))]
         let _ = win.set_skip_taskbar(false);
         let _ = win.unminimize();
         let _ = win.show();
@@ -42,6 +43,7 @@ pub fn show_main_window(app: &AppHandle) {
 
 pub fn hide_main_window(app: &AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
+        #[cfg(not(target_os = "macos"))]
         let _ = win.set_skip_taskbar(true);
         let _ = win.hide();
     }
@@ -150,7 +152,7 @@ pub async fn update_daily_wallpaper(app: &AppHandle, state: &Arc<AppState>) {
         std::fs::create_dir_all(&pic_dir).map_err(|e| e.to_string())?;
         let dest = pic_dir.join("daily.jpg");
         std::fs::write(&dest, &bytes).map_err(|e| e.to_string())?;
-        cwu_win::set_desktop_wallpaper(&dest).map_err(|e| e.to_string())?;
+        cwu_platform::set_desktop_wallpaper(&dest).map_err(|e| e.to_string())?;
         Ok::<(), String>(())
     }
     .await;
@@ -313,9 +315,9 @@ async fn run_update_check_inner(
     }
 
     let launch_res = if is_hot {
-        cwu_win::apply_hot_update_and_prepare_restart(&payload_path)
+        cwu_platform::apply_hot_update_and_prepare_restart(&payload_path)
     } else {
-        cwu_win::launch_installer(&payload_path)
+        cwu_platform::launch_installer(&payload_path)
     };
     if let Err(e) = launch_res {
         tracing::error!("failed to launch update: {e}");
@@ -351,8 +353,11 @@ async fn resolve_save_dir(app: &AppHandle, state: &AppState) -> Option<PathBuf> 
 }
 
 fn resolve_bundled_or_missing(exe_name: &str) -> Value {
-    match cwu_win::find_bundled_tool(exe_name) {
-        Some(path) => match cwu_win::spawn_detached(&path) {
+    if !cwu_platform::is_windows_only_tools_supported() {
+        return json!({ "success": false, "error": "not_found" });
+    }
+    match cwu_platform::find_bundled_tool(exe_name) {
+        Some(path) => match cwu_platform::spawn_detached(&path) {
             Ok(()) => json!({ "success": true }),
             Err(e) => json!({ "success": false, "error": e.to_string() }),
         },
@@ -361,8 +366,11 @@ fn resolve_bundled_or_missing(exe_name: &str) -> Value {
 }
 
 async fn launch_or_prompt_random(state: &AppState, exe_name: &str) -> Value {
-    if let Some(exe) = cwu_win::find_random_exe(exe_name) {
-        return match cwu_win::spawn_detached(&exe) {
+    if !cwu_platform::is_windows_only_tools_supported() {
+        return json!({ "success": false, "error": "Random 桌面小工具仅支持 Windows 平台" });
+    }
+    if let Some(exe) = cwu_platform::find_random_exe(exe_name) {
+        return match cwu_platform::spawn_detached(&exe) {
             Ok(()) => json!({ "success": true }),
             Err(_) => json!({ "success": false, "error": "启动失败" }),
         };
@@ -526,7 +534,7 @@ pub async fn ipc_send(
         }
         "message.notice.urlOpen" => {
             if let Some(url) = arg0.as_str() {
-                let _ = cwu_win::open_external_url(url);
+                let _ = cwu_platform::open_external_url(url);
             }
         }
 
@@ -573,7 +581,7 @@ pub async fn ipc_send(
         "course.download.mail.open" => {
             let saved = st.last_mail_saved_path.lock().unwrap().clone();
             if let Some(path) = saved {
-                let _ = cwu_win::show_item_in_folder(&path);
+                let _ = cwu_platform::show_item_in_folder(&path);
             }
         }
         "course.download.mail.cancel" => {
@@ -782,7 +790,7 @@ pub async fn ipc_send(
         }
         "cloud.files.openFile" => {
             let path = arg0.as_str().unwrap_or("");
-            match cwu_win::open_path(Path::new(path)) {
+            match cwu_platform::open_path(Path::new(path)) {
                 Ok(()) => emit_ipc(
                     &app,
                     "cloud.files.openFile.reply",
@@ -797,7 +805,7 @@ pub async fn ipc_send(
         }
         "cloud.files.openExplorer" => {
             if let Some(path) = arg0.as_str() {
-                let _ = cwu_win::open_path(Path::new(path));
+                let _ = cwu_platform::open_path(Path::new(path));
             }
         }
 
@@ -812,7 +820,7 @@ pub async fn ipc_send(
         "preference.setAutoLaunch" => {
             let enabled = arg0.as_bool().unwrap_or(false);
             let _ = st.config.lock().unwrap().update(|c| c.auto_launch = enabled);
-            let _ = cwu_win::set_auto_launch(enabled);
+            let _ = cwu_platform::set_auto_launch(enabled);
         }
         "preference.setCloudLocalPath" => {
             let val = arg0.as_str().unwrap_or("").to_string();
@@ -1015,7 +1023,7 @@ pub async fn ipc_send(
             }
             let temp_path = std::env::temp_dir().join(format!("Random_v{}.exe", info.version));
             if std::fs::write(&temp_path, &bytes).is_err()
-                || cwu_win::launch_installer(&temp_path).is_err()
+                || cwu_platform::launch_installer(&temp_path).is_err()
             {
                 emit_ipc(
                     &app,

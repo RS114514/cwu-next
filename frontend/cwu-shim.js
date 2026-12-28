@@ -147,6 +147,15 @@
   attachTauriListener();
   document.addEventListener("DOMContentLoaded", attachTauriListener);
 
+  // WebKit/Safari backdrop-filter compatibility fallback
+  try {
+    const styleEl = document.createElement("style");
+    styleEl.textContent =
+      "[style*='backdrop-filter']{-webkit-backdrop-filter:blur(16px)}";
+    const head = document.head || document.documentElement;
+    if (head) head.appendChild(styleEl);
+  } catch (_) {}
+
   // Frameless window drag region support (-webkit-app-region: drag / no-drag)
   document.addEventListener(
     "mousedown",
@@ -192,7 +201,7 @@
     false
   );
 
-  // Shortcut blocking matching original Electron preload.js (Mousetrap behavior)
+  // Shortcut blocking matching original Electron preload.js (supports Ctrl on Windows and Cmd on macOS)
   document.addEventListener(
     "keydown",
     function (e) {
@@ -207,14 +216,15 @@
         return;
       }
       const key = String(e.key || "").toLowerCase();
-      const ctrl = e.ctrlKey;
+      const mod = e.ctrlKey || e.metaKey;
       const shift = e.shiftKey;
 
       const blocked =
         key === "alt" ||
         key === "f11" ||
-        (ctrl && !shift && (key === "r" || key === "0" || key === "-" || key === "m" || key === "w")) ||
-        (ctrl && shift && (key === "r" || key === "i" || key === "=" || key === "+"));
+        (mod && !shift && (key === "r" || key === "0" || key === "-" || key === "m" || key === "w")) ||
+        (mod && shift && (key === "r" || key === "i" || key === "=" || key === "+")) ||
+        (e.metaKey && e.altKey && key === "i");
 
       if (blocked) {
         e.preventDefault();

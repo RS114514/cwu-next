@@ -2,7 +2,7 @@
 resolver = "2"
 members = [
     "crates/cwu-core",
-    "crates/cwu-win",
+    "crates/cwu-platform",
     "crates/cwu-tauri",
 ]
 
@@ -14,7 +14,7 @@ license = "MIT"
 
 [workspace.dependencies]
 cwu-core = { path = "crates/cwu-core" }
-cwu-win = { path = "crates/cwu-win" }
+cwu-platform = { path = "crates/cwu-platform" }
 
 tokio = { version = "1", features = ["full"] }
 tokio-util = { version = "0.7", features = ["rt"] }
