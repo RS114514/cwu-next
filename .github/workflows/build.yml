@@ -181,10 +181,12 @@ jobs:
             - `cwu-v3.0.0-macos-x64.dmg`：macOS Intel 安装镜像
             - `SHA256SUMS.txt`：全部产物 SHA-256 校验值
 
-            ### 重点改动
-            - 完整复用原版 `v2.13.1` 界面与 41+ IPC 通道，移除 Electron 运行时、`koffi.node`、`.NET updater.exe` 及 `65.5 MB` 静态字体冗余（前端从 `81 MB` 瘦身至 `11 MB`）。
-            - 修复新版校园网登录协议：默认附带 `autoLogoutTime=14d`、解析并提交 `csrfmiddlewaretoken` 与 `X-CSRFToken`，放宽登录成功判定，并修复 `cookie.get` 空值等待超时问题。
-            - 全链路纯内网设计：强制 `.no_proxy()` 绕过系统代理，本地 `127.0.0.1` 反向代理解决 WebView 跨域与凭证携带问题。
-            - 新增 macOS 原生支持：AppleScript 每日壁纸、LaunchAgent 自启动、Finder 定位（`open -R`）、Dock `Reopen` 恢复与 `⌘` 快捷键屏蔽；Windows 专属 `.exe` 小工具（Neon/Presto/Random）在 macOS 上会友好提示且不尝试下载。
+            ### 重点改动（${{ github.ref_name }}）
+            - **任意门与学科工具全面接入原版实时网页**：通过本地 `127.0.0.1` 反向代理实时拉取 `http://10.181.201.182:3008`（及 `小门户/xueke.html`），自动同步网页端最新迭代 UI，并内置离线缓存与精简兜底快照；支持软件内原生 WebView 窗口浏览与外部浏览器打开。
+            - **修复 Windows 打开网页闪黑窗**：用 Win32 原生 `ShellExecuteW` 替代 `cmd /C start`。
+            - **精简界面与导航重构**：侧边栏“首页”改为“任意门”（`mdi-door-open`）；彻底移除「云上春晖 AI」、Neon / Presto / Random 及旧版「学号抽奖 / 真心话大冒险」工具，点击“工具”直接全屏打开学科工具。
+            - **浅 / 深色主题一体化同步**：主窗口、侧边栏、顶栏与内嵌任意门/学科工具网页实时联动浅色/深色模式（浅色自动重绘深墨校名书法，深色保持原版暗色风格），并优化中文字体排版与滚动条。
+            - **自由缩放与双平台原生体验**：解除固定窗口大小限制（最小 `820×540`，支持自由拖动缩放与双击标题栏最大化/还原）；修复 macOS WebKit 无法拖动窗口的问题；macOS 启用原生 Overlay 标题栏、红黄绿灯与 `LiquidGlassRegular` 液态玻璃（macOS 10.15–15 自动回退原生 `Sidebar` Vibrancy 毛玻璃）；Windows 11 启用原生 **Mica**（随深/浅色动态切换 `MicaDark`/`MicaLight`）与 Fluent 2 `NavigationView` 侧边栏（Windows 10 自动安全回退）。
+            - **内网与登录协议**：全链路 `.no_proxy()` 纯内网直连，校园网登录支持 `autoLogoutTime=14d` 与 CSRF 校验。
 
             > 提示：本版本为测试版（Pre-release），macOS 安装包尚未进行 Apple 开发者公证，首次打开如遇拦截请在“系统设置 → 隐私与安全性”中放行。
