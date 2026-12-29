@@ -70,10 +70,6 @@ fn main() {
         notices: Mutex::new(notice_store),
         campus: Mutex::new(CampusClient::new(&login_base_url)),
         api: Mutex::new(ApiClient::new(&api_url)),
-        proxy_base_url: proxy_base_url.clone(),
-        login_base_url: login_base_url.clone(),
-        anydoor_proxy_url: anydoor_proxy_url.clone(),
-        anydoor_base_url: anydoor_base_url.clone(),
         data_dir,
         socket_connected: AtomicBool::new(false),
         cookie_valid: AtomicBool::new(false),
@@ -115,18 +111,19 @@ fn main() {
         .setup(move |app| {
             let handle = app.handle().clone();
 
-            // Compute exact legacy v2.13.1 window geometry & zoom factor
-            let (win_w, win_h, zoom) = match app.primary_monitor().ok().flatten() {
+            // Comfortable default window size; freely resizable on all platforms
+            let (win_w, win_h) = match app.primary_monitor().ok().flatten() {
                 Some(m) => {
                     let wa = m.work_area().size;
                     let scale = m.scale_factor();
                     let wa_w = (wa.width as f64 / scale).floor();
                     let wa_h = (wa.height as f64 / scale).floor();
-                    let w = (11.0 * wa_w / 14.0).floor();
-                    let h = ((5.0 * w / 8.0).floor()).min((6.0 * wa_h / 7.0).floor());
-                    (w, h, w / 950.0)
+                    (
+                        (wa_w * 0.86).floor().clamp(960.0, 1280.0),
+                        (wa_h * 0.86).floor().clamp(640.0, 820.0),
+                    )
                 }
-                None => (950.0, 594.0, 1.0),
+                None => (1160.0, 740.0),
             };
 
             let init_js = bootstrap_script(
@@ -135,22 +132,33 @@ fn main() {
                 &anydoor_proxy_url,
                 &anydoor_base_url,
             );
-            let main_win = WebviewWindowBuilder::new(
+            let mut builder = WebviewWindowBuilder::new(
                 app,
                 "main",
                 WebviewUrl::App(PathBuf::from("index.html")),
             )
             .title("春戊客户端")
             .inner_size(win_w, win_h)
-            .min_inner_size(win_w, win_h)
-            .max_inner_size(win_w, win_h)
-            .resizable(false)
-            .decorations(false)
+            .min_inner_size(820.0, 540.0)
+            .resizable(true)
+            .center()
             .visible(false)
-            .initialization_script(&init_js)
-            .build()?;
+            .initialization_script(&init_js);
 
-            let _ = main_win.set_zoom(zoom);
+            #[cfg(target_os = "macos")]
+            {
+                builder = builder
+                    .decorations(true)
+                    .title_bar_style(tauri::TitleBarStyle::Overlay)
+                    .hidden_title(true)
+                    .traffic_light_position(tauri::LogicalPosition::new(14.0, 20.0));
+            }
+            #[cfg(not(target_os = "macos"))]
+            {
+                builder = builder.decorations(false);
+            }
+
+            let main_win = builder.build()?;
             if !is_auto_launch {
                 #[cfg(not(target_os = "macos"))]
                 let _ = main_win.set_skip_taskbar(false);

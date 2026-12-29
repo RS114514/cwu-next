@@ -67,12 +67,20 @@ pub fn bootstrap_script(
     anydoor_proxy_url: &str,
     anydoor_base_url: &str,
 ) -> String {
+    let platform = if cfg!(target_os = "macos") {
+        "macos"
+    } else if cfg!(target_os = "windows") {
+        "windows"
+    } else {
+        "linux"
+    };
     format!(
-        "window.__CWU_BOOTSTRAP__ = {{ apiUrl: {}, loginBaseURL: {}, anydoorProxyUrl: {}, anydoorBaseUrl: {} }};",
+        "window.__CWU_BOOTSTRAP__ = {{ apiUrl: {}, loginBaseURL: {}, anydoorProxyUrl: {}, anydoorBaseUrl: {}, platform: {} }};",
         serde_json::to_string(proxy_base_url).unwrap_or_else(|_| "\"\"".into()),
         serde_json::to_string(login_base_url).unwrap_or_else(|_| "\"\"".into()),
         serde_json::to_string(anydoor_proxy_url).unwrap_or_else(|_| "\"\"".into()),
         serde_json::to_string(anydoor_base_url).unwrap_or_else(|_| "\"\"".into()),
+        serde_json::to_string(platform).unwrap_or_else(|_| "\"unknown\"".into()),
     )
 }
 
@@ -355,45 +363,6 @@ async fn resolve_save_dir(app: &AppHandle, state: &AppState) -> Option<PathBuf> 
         "downloads" => app.path().download_dir().ok(),
         _ => app.path().desktop_dir().ok(),
     }
-}
-
-fn open_tool_window(app: &AppHandle, state: &AppState, name: &str, hash_route: &str) {
-    let label = format!("tool-{name}");
-    if let Some(existing) = app.get_webview_window(&label) {
-        let _ = existing.unminimize();
-        let _ = existing.show();
-        let _ = existing.set_focus();
-        return;
-    }
-
-    let (w, h) = match app.primary_monitor().ok().flatten() {
-        Some(m) => {
-            let wa = m.work_area().size;
-            let scale = m.scale_factor();
-            let wa_w = (wa.width as f64 / scale).floor();
-            let wa_h = (wa.height as f64 / scale).floor();
-            let w = (11.0 * wa_w / 14.0).floor();
-            let h = ((5.0 * w / 8.0).floor()).min((6.0 * wa_h / 7.0).floor());
-            (w.max(640.0), h.max(400.0))
-        }
-        None => (950.0, 600.0),
-    };
-
-    let url = WebviewUrl::App(PathBuf::from(format!("toolpage.html#{hash_route}")));
-    let init = bootstrap_script(
-        &state.proxy_base_url,
-        &state.login_base_url,
-        &state.anydoor_proxy_url,
-        &state.anydoor_base_url,
-    );
-    let _ = WebviewWindowBuilder::new(app, &label, url)
-        .title("春戊小工具")
-        .inner_size(w, h)
-        .min_inner_size(w, h)
-        .resizable(true)
-        .decorations(true)
-        .initialization_script(&init)
-        .build();
 }
 
 const IN_APP_NAV_PILL_SCRIPT: &str = r#"(function(){
@@ -1043,15 +1012,7 @@ pub async fn ipc_send(
                 win.open_devtools();
             }
         }
-        // ─── 工具与窗口 ───────────────────────────────────────────
-        "tool.open" => {
-            let name = arg0.get("name").and_then(|v| v.as_str()).unwrap_or("");
-            match name {
-                "lottery" => open_tool_window(&app, &st, "lottery", "/lottery"),
-                "truth" => open_tool_window(&app, &st, "truth", "/truth"),
-                _ => {}
-            }
-        }
+        // ─── 窗口 ─────────────────────────────────────────────────
         "tray-menu-action" => match arg0.as_str().unwrap_or("") {
             "show" => show_main_window(&app),
             "hide" => hide_main_window(&app),
@@ -1064,6 +1025,15 @@ pub async fn ipc_send(
         "window.minus" => {
             if let Some(win) = app.get_webview_window("main") {
                 let _ = win.minimize();
+            }
+        }
+        "window.toggleMaximize" => {
+            if let Some(win) = app.get_webview_window("main") {
+                if win.is_maximized().unwrap_or(false) {
+                    let _ = win.unmaximize();
+                } else {
+                    let _ = win.maximize();
+                }
             }
         }
         "window.close" => {

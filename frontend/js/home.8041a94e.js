@@ -24,77 +24,95 @@
         var base = real || "http://10.181.201.182:3008";
         return base.endsWith("/") ? base : base + "/";
       }
+      function buildThemedUrl(baseUrl, dark, tick) {
+        var sep = baseUrl.indexOf("?") === -1 ? "?" : "&";
+        var url = baseUrl + sep + "cwu_theme=" + (dark ? "dark" : "light");
+        if (tick) url += "&_r=" + tick;
+        return url;
+      }
       var render = function () {
         var vm = this;
         var h = vm._self._c;
-        return h("div", { staticClass: "ad-full-wrap" }, [
-          h("iframe", {
-            staticClass: "ad-frame",
-            attrs: {
-              src: vm.frameSrc,
-              title: "春晖中学de任意门",
-              frameborder: "0",
-              allow: "fullscreen; clipboard-write",
-            },
-          }),
-          h(
-            "div",
-            {
-              staticClass: "ad-float-bar",
-              attrs: { role: "toolbar", "aria-label": "任意门操作" },
-            },
-            [
-              h(
-                "button",
-                {
-                  staticClass: "ad-float-btn",
-                  attrs: {
-                    type: "button",
-                    title: "刷新并同步最新网页 UI",
-                    "aria-label": "刷新并同步最新网页 UI",
-                  },
-                  on: { click: vm.reloadFrame },
+        var isDark = !!vm.$vuetify.theme.dark;
+        return h(
+          "div",
+          {
+            staticClass: "ad-full-wrap",
+            class: isDark ? "ad-dark" : "ad-light",
+          },
+          [
+            h("iframe", {
+              ref: "frame",
+              staticClass: "ad-frame",
+              attrs: {
+                src: vm.frameSrc,
+                title: "春晖中学de任意门",
+                frameborder: "0",
+                allow: "fullscreen; clipboard-write",
+              },
+              on: {
+                load: function () {
+                  return vm.syncTheme(vm.$vuetify.theme.dark);
                 },
-                [
-                  h(VIcon.A, { attrs: { size: 15, color: "#e8eaed" } }, [
-                    vm._v("mdi-refresh"),
-                  ]),
-                ]
-              ),
-              h("span", { staticClass: "ad-float-sep" }),
-              h(
-                "button",
-                {
-                  staticClass: "ad-float-btn",
-                  attrs: {
-                    type: "button",
-                    title: "在外部浏览器中打开原版任意门",
-                    "aria-label": "在外部浏览器中打开原版任意门",
+              },
+            }),
+            h(
+              "div",
+              {
+                staticClass: "ad-float-bar",
+                attrs: { role: "toolbar", "aria-label": "任意门操作" },
+              },
+              [
+                h(
+                  "button",
+                  {
+                    staticClass: "ad-float-btn",
+                    attrs: {
+                      type: "button",
+                      title: "刷新并同步最新网页 UI",
+                      "aria-label": "刷新并同步最新网页 UI",
+                    },
+                    on: { click: vm.reloadFrame },
                   },
-                  on: { click: vm.openExternalPortal },
-                },
-                [
-                  h(VIcon.A, { attrs: { size: 14, color: "#e8eaed" } }, [
-                    vm._v("mdi-open-in-new"),
-                  ]),
-                ]
-              ),
-            ]
-          ),
-        ]);
+                  [
+                    h(VIcon.A, { attrs: { size: 15 } }, [vm._v("mdi-refresh")]),
+                  ]
+                ),
+                h("span", { staticClass: "ad-float-sep" }),
+                h(
+                  "button",
+                  {
+                    staticClass: "ad-float-btn",
+                    attrs: {
+                      type: "button",
+                      title: "在外部浏览器中打开原版任意门",
+                      "aria-label": "在外部浏览器中打开原版任意门",
+                    },
+                    on: { click: vm.openExternalPortal },
+                  },
+                  [
+                    h(VIcon.A, { attrs: { size: 14 } }, [
+                      vm._v("mdi-open-in-new"),
+                    ]),
+                  ]
+                ),
+              ]
+            ),
+          ]
+        );
       };
       var staticRenderFns = [];
       var component = {
         data: function () {
           return {
             anydoorBase: resolveAnydoorBase(),
+            initialDark: !!(this.$vuetify && this.$vuetify.theme && this.$vuetify.theme.dark),
             refreshTick: 0,
           };
         },
         computed: {
           frameSrc: function () {
-            if (!this.refreshTick) return this.anydoorBase;
-            return this.anydoorBase + "?_r=" + this.refreshTick;
+            return buildThemedUrl(this.anydoorBase, this.initialDark, this.refreshTick);
           },
           externalPortalUrl: function () {
             var real =
@@ -102,12 +120,19 @@
             return (real || "http://10.181.201.182:3008").replace(/\/+$/, "") + "/";
           },
         },
+        watch: {
+          "$vuetify.theme.dark": function (isDark) {
+            this.syncTheme(isDark);
+          },
+        },
         mounted: function () {
           var self = this;
           this._onFrameMsg = function (ev) {
             var d = ev && ev.data;
             if (!d || typeof d !== "object") return;
-            if ("cwu:webview-open" === d.type && d.url) {
+            if ("cwu:anydoor-ready" === d.type) {
+              self.syncTheme(self.$vuetify.theme.dark);
+            } else if ("cwu:webview-open" === d.type && d.url) {
               self.openInApp(d.url, d.title);
             } else if ("cwu:external-open" === d.type && d.url) {
               self.openExternal(d.url);
@@ -127,8 +152,20 @@
           }
         },
         methods: {
+          syncTheme: function (isDark) {
+            var fr = this.$refs && this.$refs.frame;
+            if (fr && fr.contentWindow) {
+              try {
+                fr.contentWindow.postMessage(
+                  { type: "cwu:theme", dark: !!isDark },
+                  "*"
+                );
+              } catch (_) {}
+            }
+          },
           reloadFrame: function () {
             this.anydoorBase = resolveAnydoorBase();
+            this.initialDark = !!this.$vuetify.theme.dark;
             this.refreshTick = Date.now();
           },
           openExternalPortal: function () {

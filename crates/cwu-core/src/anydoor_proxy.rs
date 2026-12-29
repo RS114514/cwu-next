@@ -19,6 +19,10 @@ const FALLBACK_COUNTDOWN_JSON: &[u8] = include_bytes!("../assets/anydoor-fallbac
 const FALLBACK_WEATHER_JSON: &[u8] = include_bytes!("../assets/anydoor-fallback/weather.json");
 const FALLBACK_CLICKS_JSON: &[u8] = include_bytes!("../assets/anydoor-fallback/clicks.json");
 
+const LIGHT_THEME_CSS: &str = include_str!("../assets/anydoor-theme-light.css");
+const BRIDGE_JS: &str = include_str!("../assets/anydoor-bridge.js");
+const HEAD_THEME_INIT_JS: &str = r#"(function(){try{if(new URLSearchParams(location.search).get("cwu_theme")==="light")document.documentElement.classList.add("cwu-light");}catch(_){}})();"#;
+
 const MAX_CACHE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_BODY_BYTES: usize = 20 * 1024 * 1024;
 
@@ -52,6 +56,25 @@ fn normalize_path(raw_path: &str) -> String {
         decoded
     } else {
         format!("/{decoded}")
+    }
+}
+
+fn strip_internal_query(raw_path_and_query: &str) -> String {
+    let (path, query) = match raw_path_and_query.split_once('?') {
+        Some((p, q)) => (p, q),
+        None => return raw_path_and_query.to_string(),
+    };
+    let kept: Vec<&str> = query
+        .split('&')
+        .filter(|pair| {
+            let key = pair.split_once('=').map(|(k, _)| k).unwrap_or(pair);
+            !key.is_empty() && key != "cwu_theme" && key != "_r"
+        })
+        .collect();
+    if kept.is_empty() {
+        path.to_string()
+    } else {
+        format!("{path}?{}", kept.join("&"))
     }
 }
 
@@ -95,131 +118,56 @@ fn read_cache(cache_dir: &Path, normalized_path: &str) -> Option<(String, Vec<u8
     Some((meta.content_type, data))
 }
 
-pub(crate) fn build_bridge_script(upstream_origin: &str, is_fallback: bool) -> String {
-    let origin_json = serde_json::to_string(upstream_origin.trim_end_matches('/'))
-        .unwrap_or_else(|_| "\"http://10.181.201.182:3008\"".to_string());
-    let fallback_flag = if is_fallback { "true" } else { "false" };
+fn build_head_injection() -> String {
     format!(
-        r##"<script id="__cwu_anydoor_bridge__">(function(){{
-  var UPSTREAM = {origin_json};
-  var IS_FALLBACK = {fallback_flag};
-  function safeDecode(p){{ try {{ return decodeURIComponent(p || ""); }} catch(_) {{ return p || ""; }} }}
-  function resolveTarget(raw){{
-    if (!raw) return "";
-    var t = String(raw).trim();
-    if (!t || t[0] === "#" || /^javascript:/i.test(t) || /^mailto:/i.test(t)) return "";
-    try {{
-      var u = new URL(t, UPSTREAM + window.location.pathname);
-      if (u.origin === window.location.origin) {{
-        return UPSTREAM + u.pathname + u.search + u.hash;
-      }}
-      return u.href;
-    }} catch(_) {{
-      return t;
-    }}
-  }}
-  function dispatchLink(url, title, external){{
-    if (!url || !window.parent || window.parent === window) return false;
-    var curDec = safeDecode(window.location.pathname);
-    var inXueke = /\/xueke\.html$/i.test(curDec);
-    if (!external) {{
-      try {{
-        var parsed = new URL(url);
-        var upOrigin = new URL(UPSTREAM).origin;
-        var tgtDec = safeDecode(parsed.pathname);
-        if (parsed.origin === upOrigin) {{
-          if (!inXueke && /\/xueke\.html$/i.test(tgtDec)) {{
-            window.parent.postMessage({{ type: "cwu:navigate-route", path: "/tools", query: {{ tab: "subject" }} }}, "*");
-            return true;
-          }}
-          if (inXueke && (tgtDec === "/" || /^\/index\.html$/i.test(tgtDec))) {{
-            window.parent.postMessage({{ type: "cwu:navigate-route", path: "/" }}, "*");
-            return true;
-          }}
-        }}
-      }} catch(_) {{}}
-    }}
-    if (external) {{
-      window.parent.postMessage({{ type: "cwu:external-open", url: url }}, "*");
-    }} else {{
-      window.parent.postMessage({{ type: "cwu:webview-open", url: url, title: title || "" }}, "*");
-    }}
-    return true;
-  }}
-  function onAnchorEvent(e, isAux){{
-    if (isAux && e.button !== 1) return;
-    if (!e.target || !e.target.closest) return;
-    var a = e.target.closest("a[href]");
-    if (!a) return;
-    if (document.body && document.body.classList.contains("admin") && a.closest(".nav-item")) return;
-    var rawHref = a.getAttribute("href");
-    var resolved = resolveTarget(rawHref);
-    if (!resolved) return;
-    var label = (a.getAttribute("title") || a.textContent || "").trim().replace(/\s+/g, " ").slice(0, 48);
-    var ext = !!(isAux || e.ctrlKey || e.metaKey || e.shiftKey);
-    if (dispatchLink(resolved, label, ext)) {{
-      e.preventDefault();
-      e.stopPropagation();
-    }}
-  }}
-  document.addEventListener("click", function(e){{ onAnchorEvent(e, false); }}, true);
-  document.addEventListener("auxclick", function(e){{ onAnchorEvent(e, true); }}, true);
-  try {{
-    var origOpen = window.open;
-    window.open = function(url, target, features){{
-      var resolved = resolveTarget(url);
-      if (resolved && dispatchLink(resolved, "", false)) return null;
-      return origOpen ? origOpen.call(window, url, target, features) : null;
-    }};
-  }} catch(_) {{}}
-  try {{
-    if (window.parent && window.parent !== window) {{
-      window.parent.postMessage({{ type: "cwu:anydoor-ready", live: !IS_FALLBACK }}, "*");
-    }}
-  }} catch(_) {{}}
-  if (IS_FALLBACK) {{
-    function mountBadge(){{
-      if (document.getElementById("__cwu_offline_badge__")) return;
-      var root = document.body || document.documentElement;
-      if (!root) return;
-      var host = document.createElement("div");
-      host.id = "__cwu_offline_badge__";
-      host.style.cssText = "position:fixed;left:12px;top:12px;z-index:2147483646;";
-      var sh = host.attachShadow ? host.attachShadow({{ mode: "open" }}) : host;
-      var st = document.createElement("style");
-      st.textContent = ".b{{appearance:none;border:1px solid rgba(233,180,85,0.45);background:rgba(24,26,32,0.82);color:#e9b455;border-radius:999px;padding:4px 10px;font-size:11.5px;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);font-family:'PingFang SC','Microsoft YaHei',sans-serif;opacity:0.86;transition:opacity .15s}}.b:hover{{opacity:1}}";
-      var btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "b";
-      btn.textContent = "离线快照 · 点击刷新";
-      btn.addEventListener("click", function(){{ location.reload(); }});
-      sh.appendChild(st);
-      sh.appendChild(btn);
-      root.appendChild(host);
-    }}
-    if (document.body) mountBadge();
-    else document.addEventListener("DOMContentLoaded", mountBadge, {{ once: true }});
-  }}
-}})();</script>"##
+        "<style id=\"__cwu_anydoor_theme__\">{LIGHT_THEME_CSS}</style><script id=\"__cwu_anydoor_theme_init__\">{HEAD_THEME_INIT_JS}</script>"
+    )
+}
+
+pub(crate) fn build_bridge_script(upstream_origin: &str, is_fallback: bool) -> String {
+    let cfg = serde_json::json!({
+        "upstream": upstream_origin.trim_end_matches('/'),
+        "isFallback": is_fallback,
+    });
+    format!(
+        "<script id=\"__cwu_anydoor_bridge__\">window.__CWU_ANYDOOR_CFG__={cfg};\n{BRIDGE_JS}</script>"
     )
 }
 
 fn inject_bridge_html(raw_html: &[u8], upstream_origin: &str, is_fallback: bool) -> Vec<u8> {
     let html = String::from_utf8_lossy(raw_html);
-    let script = build_bridge_script(upstream_origin, is_fallback);
-    let lower = html.to_ascii_lowercase();
-    if let Some(pos) = lower.rfind("</body>") {
-        let mut out = String::with_capacity(html.len() + script.len() + 2);
-        out.push_str(&html[..pos]);
-        out.push_str(&script);
+    let head_snippet = build_head_injection();
+    let body_script = build_bridge_script(upstream_origin, is_fallback);
+
+    let lower_head = html.to_ascii_lowercase();
+    let with_head = if let Some(pos) = lower_head.find("</head>") {
+        let mut s = String::with_capacity(html.len() + head_snippet.len() + 2);
+        s.push_str(&html[..pos]);
+        s.push_str(&head_snippet);
+        s.push('\n');
+        s.push_str(&html[pos..]);
+        s
+    } else {
+        let mut s = String::with_capacity(html.len() + head_snippet.len() + 1);
+        s.push_str(&head_snippet);
+        s.push('\n');
+        s.push_str(&html);
+        s
+    };
+
+    let lower_body = with_head.to_ascii_lowercase();
+    if let Some(pos) = lower_body.rfind("</body>") {
+        let mut out = String::with_capacity(with_head.len() + body_script.len() + 2);
+        out.push_str(&with_head[..pos]);
+        out.push_str(&body_script);
         out.push('\n');
-        out.push_str(&html[pos..]);
+        out.push_str(&with_head[pos..]);
         out.into_bytes()
     } else {
-        let mut out = String::with_capacity(html.len() + script.len() + 1);
-        out.push_str(&html);
+        let mut out = String::with_capacity(with_head.len() + body_script.len() + 1);
+        out.push_str(&with_head);
         out.push('\n');
-        out.push_str(&script);
+        out.push_str(&body_script);
         out.into_bytes()
     }
 }
@@ -363,10 +311,11 @@ async fn handle_anydoor_proxy(State(st): State<AnydoorProxyState>, req: Request)
         .path_and_query()
         .map(|pq| pq.as_str())
         .unwrap_or("/");
+    let forwarded_pq = strip_internal_query(path_and_query);
     let target = format!(
         "{}/{}",
         st.upstream.trim_end_matches('/'),
-        path_and_query.trim_start_matches('/')
+        forwarded_pq.trim_start_matches('/')
     );
 
     let wants_sse = norm_path == "/api/nav/events"
@@ -582,15 +531,26 @@ mod tests {
             .unwrap();
         let client = Client::builder().no_proxy().build().unwrap();
 
-        // Live HTML request
-        let res = client.get(&proxy.base_url).send().await.unwrap();
+        // Live HTML request with synthetic query params (should be stripped upstream)
+        assert_eq!(strip_internal_query("/?cwu_theme=light&_r=123"), "/");
+        assert_eq!(
+            strip_internal_query("/page?foo=1&cwu_theme=dark&_r=9&bar=2"),
+            "/page?foo=1&bar=2"
+        );
+        let res = client
+            .get(format!("{}?cwu_theme=light&_r=42", proxy.base_url))
+            .send()
+            .await
+            .unwrap();
         assert_eq!(res.status(), StatusCode::OK);
         assert_eq!(res.headers().get("x-cwu-anydoor-mode").unwrap(), "live");
         assert!(res.headers().get("x-frame-options").is_none());
         let body = res.text().await.unwrap();
         assert!(body.contains("LIVE_V2"));
+        assert!(body.contains("__cwu_anydoor_theme__"));
         assert!(body.contains("__cwu_anydoor_bridge__"));
-        assert!(body.contains("IS_FALLBACK = false"));
+        assert!(body.contains("__CWU_ANYDOOR_CFG__"));
+        assert!(body.contains("\"isFallback\":false"));
 
         // Live /api/nav request
         let nav_res = client
@@ -614,7 +574,8 @@ mod tests {
         );
         let cached_body = cached_res.text().await.unwrap();
         assert!(cached_body.contains("LIVE_V2"));
-        assert!(cached_body.contains("IS_FALLBACK = true"));
+        assert!(cached_body.contains("__cwu_anydoor_theme__"));
+        assert!(cached_body.contains("\"isFallback\":true"));
 
         let xueke_res = client
             .get(format!(

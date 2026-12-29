@@ -1,0 +1,173 @@
+/* ─── Shared Typography & Scrollbar Polish (applies in BOTH light & dark modes) ─── */
+body,
+.nav-label,
+.cd-title,
+.cd-date,
+.w-desc,
+.w-note,
+.sub,
+footer,
+button,
+input {
+  font-family: "HarmonyOS Sans SC", "MiSans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", system-ui, -apple-system, sans-serif !important;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+}
+h1 {
+  letter-spacing: 1.5px;
+}
+.sub {
+  font-weight: 500;
+  letter-spacing: 3.5px;
+}
+.nav-label {
+  font-weight: 500 !important;
+  letter-spacing: 0.3px;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, .20);
+}
+.cd-n,
+.w-temp,
+.w-temps {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Sleek subtle scrollbar inside embedded live iframe */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, .18);
+  border-radius: 999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, .30);
+}
+html.cwu-light ::-webkit-scrollbar-thumb {
+  background: rgba(15, 23, 42, .18);
+}
+html.cwu-light ::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 23, 42, .30);
+}
+
+/* ─── Light Mode Override (scoped under html.cwu-light; dark mode keeps original colors) ─── */
+html.cwu-light {
+  --bg: #f5f7fb;
+  --card: #ffffff;
+  --card2: #f1f5f9;
+  --line: #e2e8f0;
+  --tx: #1e293b;
+  --tx2: #64748b;
+  --mint: #2e8b57;
+  --amber: #d97706;
+  --coral: #dc5c52;
+  --sky: #2563eb;
+  --green: #2e7d32;
+  color-scheme: light;
+}
+html.cwu-light body {
+  background:
+    radial-gradient(640px 460px at 0% 0%, rgba(111, 191, 143, .14), transparent 70%),
+    radial-gradient(560px 460px at 100% 100%, rgba(233, 180, 85, .14), transparent 70%),
+    var(--bg);
+  color: var(--tx);
+}
+html.cwu-light .bg::before,
+html.cwu-light .bg::after {
+  opacity: .16;
+}
+html.cwu-light .logo img {
+  filter: drop-shadow(0 2px 6px rgba(15, 23, 42, .12));
+}
+html.cwu-light h1 {
+  background: linear-gradient(100deg, #2e7d32, #d97706);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html.cwu-light .nav-tile {
+  box-shadow: 0 4px 12px rgba(15, 23, 42, .13), inset 0 -3px 0 rgba(0, 0, 0, .16);
+}
+html.cwu-light .nav-item:hover .nav-tile {
+  box-shadow: 0 10px 22px rgba(15, 23, 42, .22), inset 0 -3px 0 rgba(0, 0, 0, .16);
+}
+html.cwu-light .cd-card {
+  background: linear-gradient(120deg, rgba(233, 180, 85, .12), rgba(111, 191, 143, .09)), #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, .06);
+}
+html.cwu-light .cd-n {
+  background: linear-gradient(120deg, #d97706, #dc5c52);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+html.cwu-light .w-card {
+  background: #ffffff;
+  border-color: #e2e8f0;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, .06);
+}
+html.cwu-light .w-sky,
+html.cwu-light .w-ic {
+  color: #334155;
+}
+html.cwu-light .w-temps,
+html.cwu-light .w-note {
+  color: #475569;
+}
+html.cwu-light .w-row:hover {
+  background: rgba(15, 23, 42, .03);
+}
+html.cwu-light footer {
+  color: #64748b;
+}
+html.cwu-light .skel {
+  background: linear-gradient(90deg, #e2e8f0 25%, #f1f5f9 37%, #e2e8f0 63%);
+  background-size: 400% 100%;
+}
+html.cwu-light #gear {
+  background: #ffffff;
+  border-color: #cbd5e1;
+  color: #64748b;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, .10);
+}
+html.cwu-light #gear:hover {
+  color: var(--green);
+  border-color: var(--green);
+}
+html.cwu-light #panel {
+  background: #ffffff;
+  border-left-color: #e2e8f0;
+  color: #1e293b;
+}
+html.cwu-light input[type=date] {
+  color-scheme: light;
+}
+html.cwu-light .btn-p {
+  color: #ffffff;
+}
+html.cwu-light .btn-d {
+  border-color: rgba(220, 92, 82, .45);
+}
+html.cwu-light .btn-d:hover {
+  background: rgba(220, 92, 82, .08);
+}
+html.cwu-light .sw.on {
+  border-color: #1e293b;
+}
+html.cwu-light .color-preview {
+  border-color: rgba(15, 23, 42, .18);
+  box-shadow: inset 0 2px 6px rgba(15, 23, 42, .12);
+}
+html.cwu-light .mask {
+  background: rgba(15, 23, 42, .35);
+}
+html.cwu-light #toast {
+  background: #1e293b;
+  color: #f8fafc;
+  border-color: #334155;
+}
