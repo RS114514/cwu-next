@@ -1,0 +1,1648 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>春晖中学de任意门</title>
+<link rel="icon" href="/logo.png" type="image/png">
+<link rel="apple-touch-icon" href="/logo.png">
+<style>
+  :root{
+    --bg:#15171c; --card:#1e2128; --card2:#23262e; --line:#2e323b;
+    --tx:#e8eaed; --tx2:#9aa1ab;
+    --mint:#6fbf8f; --amber:#e9b455; --coral:#e8756a; --sky:#6aa9e0;
+    --green:#c8e6a1;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{
+    font-family:"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;
+    background:var(--bg); color:var(--tx); min-height:100vh; overflow-x:hidden;
+  }
+  .bg{position:fixed;inset:0;z-index:-1;overflow:hidden}
+  .bg::before,.bg::after{content:"";position:absolute;border-radius:50%;filter:blur(120px);opacity:.14}
+  .bg::before{width:520px;height:520px;background:var(--mint);top:-160px;left:-120px;animation:float 14s ease-in-out infinite alternate}
+  .bg::after{width:460px;height:460px;background:var(--amber);bottom:-140px;right:-100px;animation:float 18s ease-in-out infinite alternate-reverse}
+  @keyframes float{to{transform:translate(60px,40px) scale(1.1)}}
+
+  .wrap{max-width:clamp(360px,94vw,1280px);margin:0 auto;padding:16px 18px 60px}
+
+  header{display:flex;flex-direction:column;align-items:center;gap:6px;position:relative}
+  .logo{display:flex;align-items:center;gap:16px}
+  .logo img{height:clamp(72px,8.5vw,110px);width:auto;flex:none;
+    filter:drop-shadow(0 2px 8px rgba(0,0,0,.35))}
+  h1{font-size:clamp(40px,6vw,88px);font-weight:800;letter-spacing:1px;line-height:1;
+     background:linear-gradient(100deg,var(--green),var(--amber));
+     -webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--tx2);font-size:13px;letter-spacing:3px}
+  #gear{position:fixed;right:20px;bottom:20px;width:48px;height:48px;border-radius:14px;
+    border:1px solid var(--line);background:var(--card);color:var(--tx2);cursor:pointer;
+    display:flex;align-items:center;justify-content:center;transition:.25s;z-index:50}
+  #gear:hover{color:var(--green);border-color:var(--green);transform:rotate(60deg)}
+
+  /* ===== 导航：10 格基准网格，直角矩形，默认 2:1，5/行，总长=天气框宽 ===== */
+  #navGrid{
+    --u:80px; --g:12px;
+    display:grid;
+    grid-template-columns:repeat(10, var(--u));
+    grid-auto-rows:var(--u);
+    gap:var(--g);
+    grid-auto-flow:dense;
+    margin:18px 0; width:100%;
+  }
+  .nav-item{display:block;text-decoration:none;color:var(--tx);border-radius:0;position:relative}
+  .nav-tile{
+    width:100%;height:100%;border-radius:0;
+    box-shadow:0 6px 18px rgba(0,0,0,.35),inset 0 -3px 0 rgba(0,0,0,.18);
+    transition:.2s ease; overflow:hidden;
+    padding:clamp(4px, calc(var(--u) * 0.06), 14px);
+  }
+  .tile-inner{width:100%;height:100%;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:0.22em}
+  .tile-icon{line-height:0;display:flex}
+  .tile-icon svg{width:1.5em;height:1.5em;stroke:#fff;fill:none;stroke-width:1.4;
+    stroke-linecap:round;stroke-linejoin:round}
+  .nav-label{font-size:1em;line-height:1.15;font-weight:300;color:#fff;
+    font-family:"Microsoft YaHei UI","Microsoft YaHei","PingFang SC","Hiragino Sans GB","Heiti SC",sans-serif;
+    text-align:center;overflow-wrap:anywhere;word-break:normal;max-width:100%}
+  .nav-item:hover .nav-tile{transform:translateY(-3px);
+    box-shadow:0 12px 24px rgba(0,0,0,.45),inset 0 -3px 0 rgba(0,0,0,.18)}
+
+  /* 管理员拖拽态视觉 */
+  body.admin .nav-item{cursor:grab}
+  body.admin .nav-item:active{cursor:grabbing}
+  body.admin .nav-item::after{
+    content:"⠿";position:absolute;top:5px;left:5px;font-size:10px;line-height:1;
+    color:rgba(255,255,255,.55);pointer-events:none;letter-spacing:-1px;
+  }
+  .nav-item.dragging{opacity:.35;transform:scale(.96)}
+  .nav-item.dragging .nav-tile{transform:none!important;box-shadow:0 0 0 2px var(--green),0 12px 24px rgba(0,0,0,.45)}
+  .nav-item.drop-before::before{content:"";position:absolute;left:-4px;top:0;bottom:0;width:3px;
+    background:var(--green);border-radius:2px;z-index:2}
+  .nav-item.drop-after::before{content:"";position:absolute;right:-4px;top:0;bottom:0;width:3px;
+    background:var(--green);border-radius:2px;z-index:2}
+
+  /* ===== 考试倒计时 ===== */
+  .cd-card{
+    background:linear-gradient(120deg,rgba(233,180,85,.13),rgba(111,191,143,.10)),var(--card);
+    border:1px solid var(--line);border-radius:16px;padding:18px 24px;margin-bottom:22px;
+    display:flex;align-items:center;gap:18px;position:relative;overflow:hidden;
+    box-shadow:0 10px 30px rgba(0,0,0,.3);
+  }
+  .cd-card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;
+    background:linear-gradient(180deg,var(--amber),var(--coral))}
+  .cd-ic{width:54px;height:54px;border-radius:15px;flex:none;
+    background:rgba(233,180,85,.13);color:var(--amber);
+    display:flex;align-items:center;justify-content:center}
+  .cd-ic svg{width:30px;height:30px;stroke:currentColor;fill:none;stroke-width:1.5;
+    stroke-linecap:round;stroke-linejoin:round}
+  .cd-main{flex:1;min-width:0}
+  .cd-title{font-size:17px;font-weight:700;letter-spacing:.5px;line-height:1.4;
+    overflow-wrap:anywhere}
+  .cd-date{font-size:12px;color:var(--tx2);margin-top:4px;letter-spacing:1px}
+  .cd-num{display:flex;align-items:baseline;gap:5px;flex:none}
+  .cd-n{font-size:clamp(42px,7vw,68px);font-weight:800;line-height:1;letter-spacing:-1px;
+    background:linear-gradient(120deg,var(--amber),var(--coral));
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    font-variant-numeric:tabular-nums}
+  .cd-unit{font-size:16px;font-weight:600;color:var(--tx2)}
+
+  .w-card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;margin-bottom:22px;
+    box-shadow:0 10px 30px rgba(0,0,0,.3)}
+  .w-top{display:flex;align-items:center;gap:18px;padding-bottom:20px;border-bottom:1px solid var(--line)}
+  .w-temp{font-size:64px;font-weight:300;line-height:1;letter-spacing:-2px}
+  .w-desc{flex:1;color:var(--tx);font-size:15px;line-height:1.7}
+  .w-sky{width:76px;height:76px;color:#fff;flex:none}
+  .w-sky svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+
+  .w-row{display:flex;align-items:center;gap:20px;padding:15px 6px;border-bottom:1px solid var(--line)}
+  .w-row:last-child{border-bottom:none}
+  .w-row:hover{background:rgba(255,255,255,.03);border-radius:8px}
+  .w-day{width:44px;font-size:16px;flex:none}
+  .w-temps{width:52px;font-size:15px;line-height:1.5;flex:none;color:#d6d9dd}
+  .w-ic{width:34px;height:34px;color:#fff;flex:none}
+  .w-ic svg{width:100%;height:100%;stroke:currentColor;fill:none;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+  .w-note{font-size:15px;color:#d6d9dd}
+
+  .w-title{font-size:21px;font-weight:700;margin-bottom:6px}
+  .legend{display:flex;gap:22px;justify-content:center;font-size:13px;color:var(--tx2);margin:8px 0 4px}
+  .legend span{display:inline-flex;align-items:center;gap:7px}
+  .lg-bar{width:16px;height:11px;border-radius:3px;background:#e07a6e}
+  .lg-dot{width:16px;height:4px;border-radius:2px;background:#6fa3a6;position:relative}
+  .lg-dot::after{content:"";position:absolute;left:5px;top:-3px;width:10px;height:10px;border-radius:50%;background:#6fa3a6}
+  #chartWrap{width:100%;height:230px}
+  canvas{width:100%;height:100%;display:block}
+
+  .skel{background:linear-gradient(90deg,#23262e 25%,#2c303a 37%,#23262e 63%);background-size:400% 100%;animation:sh 1.4s infinite;border-radius:6px;display:inline-block}
+  @keyframes sh{0%{background-position:100% 0}100%{background-position:-100% 0}}
+
+  footer{text-align:center;color:#5b626c;font-size:12px;margin-top:8px;line-height:1.8}
+  a.src{color:var(--tx2);text-decoration:none}
+  a.src:hover{color:var(--green)}
+
+  .mask{position:fixed;inset:0;background:rgba(0,0,0,.55);backdrop-filter:blur(3px);
+    opacity:0;pointer-events:none;transition:.25s;z-index:60}
+  .mask.show{opacity:1;pointer-events:auto}
+  #panel{position:fixed;top:0;right:-420px;width:400px;max-width:92vw;height:100%;z-index:70;
+    background:#1a1d23;border-left:1px solid var(--line);padding:24px;overflow-y:auto;transition:.3s}
+  #panel.show{right:0}
+  #panel h2{font-size:18px;margin-bottom:4px}
+  #panel .hint{font-size:12px;color:var(--tx2);margin-bottom:16px;line-height:1.6}
+  .btn{border:none;border-radius:9px;padding:9px 16px;font-size:13px;cursor:pointer;transition:.2s}
+  .btn-p{background:var(--mint);color:#10241a;font-weight:600}
+  .btn-p:hover{filter:brightness(1.1)}
+  .btn-g{background:transparent;color:var(--tx2);border:1px solid var(--line)}
+  .btn-g:hover{color:var(--tx)}
+  .btn-g:disabled{opacity:.4;cursor:not-allowed}
+  .btn-d{background:transparent;color:var(--coral);border:1px solid #4a2b28}
+  .btn-d:hover{background:#2b1d1c}
+  .field{width:100%;background:var(--card);border:1px solid var(--line);color:var(--tx);
+    border-radius:9px;padding:10px 12px;font-size:14px;margin-bottom:10px;outline:none}
+  .field:focus{border-color:var(--green)}
+  input[type=date]{color-scheme:dark}
+
+  /* 倒计时设置区 */
+  .cd-admin{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:0 0 14px}
+  .cd-admin .f-label{font-weight:600;color:var(--amber)}
+
+  .edit-item{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);
+    border-radius:12px;padding:10px 12px;margin-bottom:10px;position:relative}
+  .edit-item .handle{cursor:grab;color:var(--tx2);font-size:15px;line-height:1;user-select:none;
+    padding:2px 2px;letter-spacing:-2px}
+  .edit-item .handle:active{cursor:grabbing}
+  .edit-item.dragging{opacity:.4}
+  .edit-item.drop-before{box-shadow:inset 0 3px 0 var(--green)}
+  .edit-item.drop-after{box-shadow:inset 0 -3px 0 var(--green)}
+  .edit-item .nav-tile{width:40px;height:40px;padding:0;border-radius:0}
+  .edit-item .nav-tile .tile-inner{gap:0}
+  .edit-item .nav-tile svg{width:20px;height:20px}
+  .edit-item .ei-info{flex:1;min-width:0}
+  .edit-item .ei-name{font-size:14px}
+  .edit-item .ei-url{font-size:11px;color:var(--tx2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .form{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:14px 0;display:none}
+  .form.show{display:block}
+  .f-label{font-size:12px;color:var(--tx2);margin:2px 0 6px}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+  .sw{width:26px;height:26px;border-radius:8px;cursor:pointer;border:2px solid transparent;transition:.15s}
+  .sw.on{border-color:#fff;transform:scale(1.12)}
+
+  /* 自定义颜色（RGB 拾色器 + 吸管） */
+  .color-custom{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px}
+  .cc-top{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+  .color-preview{width:46px;height:46px;border-radius:10px;border:1px solid rgba(255,255,255,.25);flex:none;
+    box-shadow:inset 0 2px 8px rgba(0,0,0,.35)}
+  .hex-input{flex:1;margin:0;text-align:center;font-family:monospace;letter-spacing:1px}
+  .eyedrop{padding:9px 12px;white-space:nowrap}
+  .rgb-row{display:flex;align-items:center;gap:10px;margin-top:8px}
+  .rgb-row > span{width:12px;font-size:12px;color:var(--tx2);font-weight:700}
+  .rgb-row em{width:34px;text-align:right;font-size:12px;color:var(--tx2);font-style:normal;font-variant-numeric:tabular-nums}
+  input[type=range]{flex:1;height:6px;-webkit-appearance:none;appearance:none;background:var(--line);border-radius:4px;outline:none;cursor:pointer}
+  input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:18px;height:18px;border-radius:50%;background:#fff;border:2px solid var(--green);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+  input[type=range]::-moz-range-thumb{width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid var(--green);box-shadow:0 1px 4px rgba(0,0,0,.4)}
+
+  #iconSel{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:12px;max-height:236px;overflow-y:auto;padding:6px;border:1px solid var(--line);border-radius:12px;background:#171a21}
+  #iconSel::-webkit-scrollbar{width:8px}
+  #iconSel::-webkit-scrollbar-thumb{background:#3a4150;border-radius:8px}
+  #iconSel::-webkit-scrollbar-track{background:transparent}
+  .ic-opt{width:46px;height:46px;border-radius:11px;background:var(--card2);display:flex;align-items:center;justify-content:center;cursor:pointer;border:2px solid transparent;transition:.15s}
+  .ic-opt:hover{background:#2c313c}
+  .ic-opt svg{width:26px;height:26px;stroke:var(--tx);fill:none;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+  .ic-opt.on{border-color:var(--green);background:#222a26}
+  .ic-opt.on svg{stroke:var(--green)}
+  .ic-empty{color:var(--tx2);font-size:12px;padding:10px 4px}
+  .ic-search{margin-bottom:8px}
+  #sizeSel{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .size-chip{display:flex;flex-direction:column;align-items:center;gap:5px;padding:8px 9px;border-radius:9px;
+    background:var(--card2);border:2px solid transparent;cursor:pointer;color:var(--tx2);font-size:11px}
+  .size-chip.on{border-color:var(--green);color:var(--green)}
+  .sc-prev{background:#5b626c;border-radius:1px}
+  .size-chip.on .sc-prev{background:var(--green)}
+
+  #toast{position:fixed;left:50%;bottom:30px;transform:translate(-50%,80px);background:#2a2e37;
+    color:var(--tx);padding:11px 22px;border-radius:12px;font-size:14px;border:1px solid var(--line);
+    box-shadow:0 8px 30px rgba(0,0,0,.5);transition:.3s;z-index:99;opacity:0;max-width:80vw}
+  #toast.show{transform:translate(-50%,0);opacity:1}
+
+  @media(max-width:560px){
+    .logo{flex-direction:column;gap:8px}
+    .logo img{height:64px}
+    h1{font-size:34px}
+    .cd-card{padding:14px 16px;gap:12px}
+    .cd-ic{width:42px;height:42px;border-radius:12px}
+    .cd-ic svg{width:24px;height:24px}
+    .cd-title{font-size:14px}
+    .w-temp{font-size:48px} .w-desc{font-size:13px}
+    .w-note{font-size:13px} .w-day{width:36px}
+    #navGrid{--g:6px}
+  }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+
+<div class="wrap">
+  <header>
+    <div class="logo">
+      <img src="logo-2.png" alt="春晖中学校徽">
+      <h1>de任意门</h1>
+    </div>
+    <div class="sub">推 开 这 扇 门 ， 去 想 去 的 地 方</div>
+  </header>
+
+  <nav id="navGrid"></nav>
+
+  <!-- ===== 考试倒计时 ===== -->
+  <section class="cd-card" id="cdCard">
+    <div class="cd-ic">
+      <svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2.5"/><path d="M4 6L2.5 4.5M20 6l1.5-1.5M9 4a3 3 0 0 1 6 0"/></svg>
+    </div>
+    <div class="cd-main">
+      <div class="cd-title" id="cdTitle">离2027届首考还有</div>
+      <div class="cd-date" id="cdDate">2027年1月6日</div>
+    </div>
+    <div class="cd-num"><span class="cd-n" id="cdN">--</span><span class="cd-unit" id="cdUnit">天</span></div>
+  </section>
+
+  <section class="w-card">
+    <div class="w-top">
+      <div class="w-temp" id="wTemp">--°</div>
+      <div class="w-desc" id="wDesc"></div>
+      <div class="w-sky" id="wSky"></div>
+    </div>
+    <div id="wList"></div>
+  </section>
+
+  <section class="w-card">
+    <div class="w-title">小时级气温降水预报
+      <span id="wUpd" style="font-size:12px;font-weight:400;color:#6b727c;margin-left:8px"></span>
+    </div>
+    <div class="legend"><span><i class="lg-bar"></i>降水</span><span><i class="lg-dot"></i>气温</span></div>
+    <div id="chartWrap"><canvas id="chart"></canvas></div>
+  </section>
+
+  <footer>
+    © 春晖中学 · 任意门 · 坐标 120.868571, 30.033862<br>
+    天气数据来自 <a class="src" href="https://www.caiyunapp.com" target="_blank">彩云天气</a><br>
+    <span id="clicks" title="所有终端访问累计，同 IP 重复访问也计入">🔥 总点击量 --</span>
+  </footer>
+</div>
+
+<button id="gear" title="管理员入口">
+  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09a1.7 1.7 0 0 0-1-1.55 1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.7 1.7 0 0 0 .34-1.87 1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09a1.7 1.7 0 0 0 1.55-1 1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.7 1.7 0 0 0 1.87.34h0a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.55h0a1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v0a1.7 1.7 0 0 0 1.55 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.55 1z"/></svg>
+</button>
+
+<div class="mask" id="mask"></div>
+<aside id="panel">
+  <h2>🛠 导航管理</h2>
+  <p class="hint">添加 / 修改 / 删除图标并设置尺寸与颜色。<b>登录后</b>可在首页网格或右侧列表用鼠标<b>拖动图标调整位置</b>。颜色支持 RGB 自定义与屏幕取色吸管。下方可设置<b>考试倒计时</b>。</p>
+
+  <div id="loginBox">
+    <input class="field" id="pw" type="password" placeholder="管理员密码（默认 chunhui2024）">
+    <button class="btn btn-p" id="btnLogin">进入管理</button>
+  </div>
+
+  <div id="mgrBox" style="display:none">
+    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap">
+      <button class="btn btn-p" id="btnAdd">＋ 添加图标</button>
+      <button class="btn btn-g" id="btnReset">恢复默认</button>
+      <button class="btn btn-g" id="btnPw">改密码</button>
+      <button class="btn btn-g" id="btnOut">退出</button>
+    </div>
+
+    <!-- ===== 倒计时设置 ===== -->
+    <div class="cd-admin">
+      <div class="f-label">⏳ 倒计时 · 标题文字</div>
+      <input class="field" id="cdFTitle" placeholder="离2027届首考还有" maxlength="40">
+      <div class="f-label">倒计时 · 日期说明文字</div>
+      <input class="field" id="cdFDateLabel" placeholder="2027年1月6日" maxlength="40">
+      <div class="f-label">考试日期（日历选择 · 天数自动计算，选择后自动回填日期文字）</div>
+      <input class="field" type="date" id="cdFDate">
+      <button class="btn btn-p" id="btnSaveCd" style="width:100%">保存倒计时</button>
+    </div>
+
+    <div class="form" id="editForm">
+      <input class="field" id="fName" placeholder="名称，如：教务系统">
+      <input class="field" id="fUrl" placeholder="链接，如：https://...">
+      <div class="f-label">颜色（预设）</div>
+      <div class="swatches" id="fColors"></div>
+
+      <div class="f-label">颜色（自定义 · RGB / 吸管）</div>
+      <div class="color-custom">
+        <div class="cc-top">
+          <div class="color-preview" id="colorPreview"></div>
+          <input class="field hex-input" id="hexInput" maxlength="7" spellcheck="false" placeholder="#66aaff">
+          <button class="btn btn-g eyedrop" id="btnEyedrop" title="从屏幕任意位置取色（需 Chrome/Edge 100+）">🎨 吸管</button>
+        </div>
+        <div class="rgb-row"><span>R</span><input type="range" min="0" max="255" id="rR"><em id="vR">0</em></div>
+        <div class="rgb-row"><span>G</span><input type="range" min="0" max="255" id="rG"><em id="vG">0</em></div>
+        <div class="rgb-row"><span>B</span><input type="range" min="0" max="255" id="rB"><em id="vB">0</em></div>
+      </div>
+
+      <div class="f-label">图标</div>
+      <input class="field ic-search" id="iconSearch" placeholder="搜索图标：图片 / 图库 / 相机 / 邮件…">
+      <div id="iconSel"></div>
+      <div class="f-label">尺寸（对齐网格 · 文字自动适配）</div>
+      <div id="sizeSel"></div>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-p" id="btnSave">保存</button>
+        <button class="btn btn-g" id="btnCancel">取消</button>
+      </div>
+    </div>
+    <div id="itemList"></div>
+  </div>
+</aside>
+
+<div id="toast"></div>
+
+<script>
+/* ========== 图标库 ========== */
+const ICONS = {
+  book:'<path d="M4 5a2 2 0 0 1 2-2h13v18H6a2 2 0 0 0-2 2V5z"/><path d="M19 3v18"/><path d="M8 7h7M8 11h5"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14 0 18M12 3c-3 3.5-3 14 0 18"/>',
+  calendar:'<rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  mail:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+  play:'<rect x="2.5" y="5" width="19" height="14" rx="3"/><path d="M10 9l6 3-6 3z"/>',
+  library:'<path d="M3 9l9-5 9 5"/><path d="M4.5 9v9M9 9v9M15 9v9M19.5 9v9M3 21h18"/>',
+  heart:'<path d="M12 20s-7-4.5-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.5-9 9-9 9z"/>',
+  card:'<rect x="2.5" y="5.5" width="19" height="13" rx="2.5"/><path d="M2.5 10h19M6 15h5"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4V5z"/>',
+  compass:'<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  music:'<path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/>',
+  flask:'<path d="M10 3v5l-6 10a2.5 2.5 0 0 0 2.2 3.6h11.6A2.5 2.5 0 0 0 20 18L14 8V3M8.5 3h7M7 15h10"/>',
+  star:'<path d="M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.9 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z"/>',
+  target:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
+  image:'<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="M21 15l-5-5L5 19"/>',
+  images:'<rect x="7" y="3" width="14" height="11" rx="2"/><path d="M3 7v12a2 2 0 0 0 2 2h11"/><path d="M10 7l-4 4M13 6l-7 7"/>',
+  gallery:'<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
+  photo:'<rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="9" cy="9" r="1.8"/><path d="M4 16l4-3 4 3 3-2 5 4"/>',
+  camera:'<path d="M3 8a2 2 0 0 1 2-2h2l1.5-2h7L17 6h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><circle cx="12" cy="12.5" r="3.5"/>',
+  video:'<rect x="2.5" y="6" width="13" height="12" rx="2"/><path d="M15.5 10l6-3v10l-6-3z"/>',
+  film:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/>',
+  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/>',
+  phone:'<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L16 12l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>',
+  cloud:'<path d="M7 18h10a4 4 0 0 0 .4-7.98A6 6 0 0 0 5.6 11 3.5 3.5 0 0 0 6 18z"/>',
+  wifi:'<path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8 15.5a5 5 0 0 1 8 0M12 19h.01"/>',
+  folder:'<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
+  file:'<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
+  clipboard:'<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h6M9 18h4"/>',
+  download:'<path d="M12 3v12M7 10l5 5 5-5M4 21h16"/>',
+  upload:'<path d="M12 21V9M7 14l5-5 5 5M4 3h16"/>',
+  pen:'<path d="M4 20l4-1L20 7l-3-3L5 16z"/>',
+  printer:'<path d="M7 8V3h10v5"/><rect x="4" y="8" width="16" height="8" rx="2"/><rect x="7" y="14" width="10" height="7"/>',
+  home:'<path d="M3 11l9-7 9 7v9a2 2 0 0 1-2 2h-4v-6h-6v6H5a2 2 0 0 1-2-2z"/>',
+  map:'<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2z"/><path d="M9 4v14M15 6v14"/>',
+  pin:'<path d="M12 21s-7-6-7-11a7 7 0 0 1 14 0c0 5-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>',
+  search:'<circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/>',
+  user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2 21a7 7 0 0 1 14 0"/><path d="M16 5.5a3.5 3.5 0 0 1 0 7M18.5 21a7 7 0 0 0-2-5"/>',
+  shield:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  lock:'<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
+  key:'<circle cx="8" cy="15" r="4"/><path d="M11 12l9-9M17 6l2 2M14 9l2 2"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  alarm:'<circle cx="12" cy="13" r="7"/><path d="M12 9v4l2.5 2.5"/><path d="M4 6L2.5 4.5M20 6l1.5-1.5M9 4a3 3 0 0 1 6 0"/>',
+  bell:'<path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6z"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4 12H2M22 12h-2M5 5l1.5 1.5M17.5 17.5L19 19M19 5l-1.5 1.5M6.5 17.5L5 19"/>',
+  moon:'<path d="M20 13A8 8 0 1 1 11 4a6.5 6.5 0 0 0 9 9z"/>',
+  zap:'<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>',
+  car:'<path d="M6 11l1.6-4.2A2 2 0 0 1 9.5 5.5h5a2 2 0 0 1 1.9 1.3L18 11"/><path d="M4 11h16v5a1 1 0 0 1-1 1h-1M4 11v5a1 1 0 0 0 1 1h1"/><circle cx="7" cy="17" r="1.6"/><circle cx="17" cy="17" r="1.6"/><path d="M8.6 17h6.8"/>',
+  bus:'<rect x="4" y="4" width="16" height="13" rx="2"/><path d="M4 11h16M7 17v2M17 17v2"/><circle cx="8" cy="14.5" r=".8"/><circle cx="16" cy="14.5" r=".8"/>',
+  plane:'<path d="M21 15l-7-4V4a2 2 0 0 0-4 0v7l-7 4v2l7-2v4l-2 1.5V22l3.5-1 3.5 1v-1.5L15 19v-4l7 2z"/>',
+  coffee:'<path d="M17 8h1a4 4 0 1 1 0 8h-1"/><path d="M3 8h14v9a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z"/><path d="M6 2v3M10 2v3M14 2v3"/>',
+  gift:'<rect x="4" y="9" width="16" height="12" rx="1"/><path d="M4 13h16M12 9v12"/><path d="M12 9S10 3 7.5 5 12 9 12 9zM12 9s2-6 4.5-4S12 9 12 9z"/>',
+  shirt:'<path d="M8 3l-5 3 2 4 2-1v12h10V9l2 1 2-4-5-3-2 2h-4z"/>',
+  briefcase:'<rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v2M3 12h18"/>',
+  monitor:'<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/>',
+  gamepad:'<path d="M6.5 7h11a2.5 2.5 0 0 1 2.5 2.5v3a2.5 2.5 0 0 1-4.6 1.3L14 12h-4l-1.4 1.8A2.5 2.5 0 0 1 4 12.5v-3A2.5 2.5 0 0 1 6.5 7z"/><path d="M8 10v4M6 12h4"/><circle cx="16" cy="11" r=".8"/><circle cx="18" cy="13" r=".8"/>',
+  palette:'<path d="M12 3a9 9 0 1 0 0 18c1 0 1.5-.8 1.5-1.5 0-1.5-1-1.5-1-2.5s1-1.5 2-1.5h1a4 4 0 0 0 4-4c0-4.5-4-8-7.5-8z"/><circle cx="8" cy="9" r=".9"/><circle cx="12" cy="7" r=".9"/><circle cx="16" cy="9" r=".9"/>',
+  award:'<circle cx="12" cy="9" r="5"/><path d="M9 13l-1 8 4-2 4 2-1-8"/>',
+  trophy:'<path d="M7 4h10v4a5 5 0 0 1-10 0z"/><path d="M7 5H4v1a4 4 0 0 0 3 4M17 5h3v1a4 4 0 0 1-3 4M12 13v4M9 21h6M10 21v-2h4v2"/>',
+  building:'<path d="M4 21V7l8-4 8 4v14"/><path d="M9 21v-5h6v5"/><path d="M8 11h1.5M14.5 11H16M8 14h1.5M14.5 14H16"/>'
+};
+
+const ICON_NAMES = {
+  book:'书本', globe:'网络', calendar:'日历', mail:'邮件', play:'播放', library:'图书馆',
+  heart:'心理', card:'校园卡', chat:'聊天', compass:'指南针', music:'音乐', flask:'实验',
+  star:'星标', target:'目标',
+  image:'图片', images:'图库', gallery:'图集', photo:'相册', camera:'相机', video:'视频',
+  film:'影视', mic:'话筒', phone:'电话', cloud:'云端', wifi:'无线',
+  folder:'文件夹', file:'文档', clipboard:'表单', download:'下载', upload:'上传',
+  pen:'编辑', printer:'打印', home:'首页', map:'地图', pin:'定位', search:'搜索',
+  user:'用户', users:'团队', shield:'安全', lock:'锁定', key:'钥匙',
+  clock:'时间', alarm:'计时', bell:'通知', sun:'阳光', moon:'月色', zap:'能量',
+  car:'驾车', bus:'班车', plane:'出行', coffee:'餐饮', gift:'礼物', shirt:'生活',
+  briefcase:'办公', monitor:'电脑', gamepad:'娱乐', palette:'美术', award:'荣誉',
+  trophy:'奖杯', building:'校舍'
+};
+
+const COLORS = ['#6fbf8f','#6aa9e0','#e9b455','#e8756a','#4fb3a9','#9d8ce6','#e08bb0','#a7c05a'];
+
+const SIZES = [
+  {c:1,r:1,label:'1×1',  tip:'正方形'},
+  {c:2,r:1,label:'2×1',  tip:'默认 2:1'},
+  {c:3,r:1,label:'3×1',  tip:'三倍增条'},
+  {c:4,r:1,label:'4×1',  tip:'四倍增条'},
+  {c:2,r:2,label:'2×2',  tip:'大正方形(4×)'},
+  {c:1,r:2,label:'1×2',  tip:'竖向'},
+  {c:4,r:2,label:'4×2',  tip:'超大块'}
+];
+
+const DEFAULT_NAV = [
+  {name:'校园网', url:'http://10.181.200.3/home/home4pc/', icon:'globe',   color:'#6aa9e0', c:2, r:1},
+  {name:'教务系统', url:'#', icon:'book',    color:'#6fbf8f', c:2, r:1},
+  {name:'图书馆', url:'#',   icon:'library', color:'#e9b455', c:2, r:1},
+  {name:'网络课程', url:'#', icon:'play',    color:'#e8756a', c:2, r:1},
+  {name:'校历', url:'#',     icon:'calendar',color:'#9d8ce6', c:2, r:1},
+  {name:'邮箱', url:'#',     icon:'mail',    color:'#4fb3a9', c:2, r:1},
+  {name:'心理驿站', url:'#', icon:'heart',   color:'#e08bb0', c:2, r:1},
+  {name:'校园卡', url:'#',   icon:'card',    color:'#a7c05a', c:2, r:1}
+];
+
+/* ========== 工具 ========== */
+const $ = id => document.getElementById(id);
+
+function toast(msg) {
+  const t = $('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._h);
+  t._h = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+function ensureSize(it) { if (!it.c || !it.r) { it.c = 2; it.r = 1; } return it; }
+
+function esc(s) {
+  return String(s == null ? '' : s).replace(/[&<>"']/g, m => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#039;'
+  }[m]));
+}
+
+function safeHref(u) {
+  u = String(u == null ? '' : u).trim();
+  if (!u) return '#';
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(u)) return u;
+  if (!u.includes(':')) return u;
+  return '#';
+}
+
+function safeColor(c) {
+  c = String(c == null ? '' : c).trim();
+  if (/^#[0-9a-f]{3,8}$/i.test(c)) return c;
+  return '#6aa9e0';
+}
+
+function navEquals(a, b) { try { return JSON.stringify(a) === JSON.stringify(b); } catch (e) { return false; } }
+
+/* ========== 颜色工具（RGB / HEX / 吸管）========== */
+function normHex(v) {
+  v = String(v || '').trim();
+  if (v && v[0] !== '#') v = '#' + v;
+  if (/^#[0-9a-f]{3}$/i.test(v)) v = '#' + v.slice(1).split('').map(x => x + x).join('');
+  return /^#[0-9a-f]{6}$/i.test(v) ? v.toLowerCase() : null;
+}
+function hexToRgb(h) { const n = normHex(h); if (!n) return null; const x = parseInt(n.slice(1), 16); return [x >> 16 & 255, x >> 8 & 255, x & 255]; }
+function rgbToHex(r, g, b) { return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, x | 0)).toString(16).padStart(2, '0')).join(''); }
+
+/* 局部刷新拾色器 UI（不重建结构，避免打断滑块拖拽） */
+function syncColorPicker() {
+  const hex = normHex(pickColor) || '#000000';
+  const rgb = hexToRgb(hex) || [0, 0, 0];
+  if ($('colorPreview')) $('colorPreview').style.background = hex;
+  if ($('hexInput') && document.activeElement !== $('hexInput')) $('hexInput').value = hex;
+  const set = (rid, vid, v) => { if ($(rid)) $(rid).value = v; if ($(vid)) $(vid).textContent = v; };
+  set('rR', 'vR', rgb[0]); set('rG', 'vG', rgb[1]); set('rB', 'vB', rgb[2]);
+  $('fColors').querySelectorAll('.sw').forEach(el => el.classList.toggle('on', el.dataset.c === hex));
+}
+function setColor(hex) { const n = normHex(hex); if (!n) return; pickColor = n; syncColorPicker(); }
+function pickRGB() {
+  const r = +$('rR').value, g = +$('rG').value, b = +$('rB').value;
+  setColor(rgbToHex(r, g, b));
+}
+function pickHexInput(v) {
+  const n = normHex(v);
+  if (n) setColor(n); /* 不合法时保留用户输入，等待继续敲 */
+}
+async function openEyeDropper() {
+  if (!window.EyeDropper) { toast('当前浏览器不支持吸管取色（需 Chrome/Edge 100+）'); return; }
+  try {
+    const res = await new window.EyeDropper().open();
+    setColor(res.sRGBHex);
+    toast('已取色 ' + pickColor);
+  } catch (e) { /* 用户按 Esc 取消，静默 */ }
+}
+
+/* ========== 导航数据 ========== */
+const LS_KEY = 'chunhui_nav';
+const LS_PW = 'chunhui_pw';
+const LS_CD = 'chunhui_cd';
+const CLIENT_ID = 'c_' + Math.random().toString(36).slice(2) + Date.now().toString(36);
+
+let navData = [];
+let hasServer = false;
+let sse = null;
+let isLoggedIn = false;
+let dragSrc = null;
+let _dragBusy = false;
+let _pendingExternal = null;
+
+async function api(url, opt, ms = 2500) {
+  const c = new AbortController();
+  const t = setTimeout(() => c.abort(), ms);
+  try { return await fetch(url, { ...opt, signal: c.signal }); }
+  finally { clearTimeout(t); }
+}
+
+async function loadNav() {
+  try {
+    const r = await api('/api/nav', {}, 4000);
+    if (r.ok) { hasServer = true; const j = await r.json(); if (Array.isArray(j)) { navData = j.map(ensureSize); return; } }
+    else { hasServer = false; }
+  } catch (e) { hasServer = false; }
+  try { const s = localStorage.getItem(LS_KEY); if (s) { const p = JSON.parse(s); if (Array.isArray(p)) navData = p.map(ensureSize); } } catch (e) {}
+  if (!hasServer && !navData.length) navData = DEFAULT_NAV.map(o => ({ ...o }));
+}
+
+async function persistNav() {
+  const pw = localStorage.getItem(LS_PW) || 'chunhui2024';
+  if (hasServer) {
+    try {
+      const r = await api('/api/nav', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': pw, 'x-client-id': CLIENT_ID },
+        body: JSON.stringify(navData)
+      }, 6000);
+      if (r.ok) {
+        try { const j = await r.json(); if (j && Array.isArray(j.data)) { const next = j.data.map(ensureSize); if (!navEquals(navData, next)) { navData = next; renderNav(); if ($('mgrBox').style.display !== 'none') renderList(); } } } catch (e) {}
+        toast('已保存到服务器 ✓'); return;
+      }
+      if (r.status === 401) { requireRelogin(); await syncNavFromServer(false); return; }
+    } catch (e) {}
+  }
+  try { localStorage.setItem(LS_KEY, JSON.stringify(navData)); } catch (e) {}
+  toast('未检测到后台，已保存到本地浏览器');
+}
+
+async function requireLogin(pw) {
+  const localNeed = localStorage.getItem(LS_PW) || 'chunhui2024';
+  if (!hasServer) return pw === localNeed;
+  try {
+    const r = await api('/api/admin/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ key: pw }) }, 4000);
+    if (r.status === 401) return false;
+    if (r.ok) { const j = await r.json(); return !!j.ok; }
+  } catch (e) {}
+  return pw === localNeed;
+}
+
+function enterAdmin() { isLoggedIn = true; document.body.classList.add('admin'); $('loginBox').style.display = 'none'; $('mgrBox').style.display = 'block'; renderNav(); renderList(); renderCdForm(); }
+function exitAdmin() { isLoggedIn = false; document.body.classList.remove('admin'); $('mgrBox').style.display = 'none'; $('loginBox').style.display = 'block'; $('pw').value = ''; renderNav(); }
+function requireRelogin() { exitAdmin(); $('pw').focus(); toast('管理员密码已变更，请重新登录'); }
+
+function applyServerNav(arr, silent = false) {
+  if (_dragBusy) { _pendingExternal = arr; return false; }
+  const next = Array.isArray(arr) ? arr.map(ensureSize) : [];
+  if (navEquals(navData, next)) return false;
+  navData = next; renderNav();
+  if ($('mgrBox').style.display !== 'none') renderList();
+  if ($('editForm').classList.contains('show')) { $('editForm').classList.remove('show'); if (!silent) toast('导航已被其他管理员更新，编辑表单已关闭'); }
+  else if (!silent) toast('导航已同步');
+  return true;
+}
+function flushPendingExternal() { if (!_pendingExternal) return; const a = _pendingExternal; _pendingExternal = null; applyServerNav(a, false); }
+
+async function syncNavFromServer(silent = true) {
+  if (!hasServer) return false;
+  try { const r = await api('/api/nav', {}, 5000); if (!r.ok) return false; const j = await r.json(); return Array.isArray(j) ? applyServerNav(j, silent) : false; } catch (e) { return false; }
+}
+
+function startRealtime() {
+  if (!hasServer || typeof EventSource === 'undefined') return;
+  if (sse && sse.readyState !== EventSource.CLOSED) return;
+  try {
+    sse = new EventSource('/api/nav/events');
+    sse.addEventListener('update', ev => {
+      try { const p = JSON.parse(ev.data); if (p && p.sender === CLIENT_ID) return; const arr = Array.isArray(p.data) ? p.data : (Array.isArray(p) ? p : null); if (arr) applyServerNav(arr, false); } catch (e) {}
+    });
+    sse.addEventListener('countdown', ev => {
+      try { const p = JSON.parse(ev.data); if (p && p.sender === CLIENT_ID) return; applyCountdown(p && p.data ? p.data : p); } catch (e) {}
+    });
+    sse.addEventListener('open', () => { syncNavFromServer(true).catch(() => {}); syncCountdownFromServer(true).catch(() => {}); });
+    sse.addEventListener('error', () => {});
+  } catch (e) { sse = null; }
+}
+
+/* ========== 考试倒计时 ========== */
+const DEFAULT_CD = { title: '离2027届首考还有', dateLabel: '2027年1月6日', date: '2027-01-06' };
+let cdData = { ...DEFAULT_CD };
+
+function normalizeCd(o) {
+  if (!o || typeof o !== 'object') return null;
+  const title = String(o.title || '').replace(/[<>]/g, '').trim().slice(0, 40) || DEFAULT_CD.title;
+  const dateLabel = String(o.dateLabel || '').replace(/[<>]/g, '').trim().slice(0, 40) || DEFAULT_CD.dateLabel;
+  let date = String(o.date || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = DEFAULT_CD.date;
+  return { title, dateLabel, date };
+}
+
+function cdDays(dateStr) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dateStr || '');
+  if (!m) return 0;
+  const target = new Date(+m[1], +m[2] - 1, +m[3]);
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  return Math.round((target - today) / 86400000);
+}
+
+function renderCountdown() {
+  $('cdTitle').textContent = cdData.title || DEFAULT_CD.title;
+  $('cdDate').textContent = cdData.dateLabel || '';
+  const n = cdDays(cdData.date);
+  if (n > 0) { $('cdN').textContent = n; $('cdUnit').textContent = '天'; }
+  else if (n === 0) { $('cdN').textContent = '0'; $('cdUnit').textContent = '天 · 就是今天'; }
+  else { $('cdN').textContent = Math.abs(n); $('cdUnit').textContent = '天已过'; }
+}
+
+function renderCdForm() {
+  $('cdFTitle').value = cdData.title || DEFAULT_CD.title;
+  $('cdFDateLabel').value = cdData.dateLabel || DEFAULT_CD.dateLabel;
+  $('cdFDate').value = cdData.date || DEFAULT_CD.date;
+}
+
+async function loadCountdown() {
+  try {
+    const r = await api('/api/countdown', {}, 4000);
+    if (r.ok) { hasServer = true; const j = await r.json(); const n = normalizeCd(j); if (n) { cdData = n; renderCountdown(); return; } }
+  } catch (e) {}
+  try { const s = localStorage.getItem(LS_CD); if (s) { const n = normalizeCd(JSON.parse(s)); if (n) { cdData = n; renderCountdown(); return; } } } catch (e) {}
+  cdData = { ...DEFAULT_CD }; renderCountdown();
+}
+
+async function persistCountdown() {
+  const pw = localStorage.getItem(LS_PW) || 'chunhui2024';
+  if (hasServer) {
+    try {
+      const r = await api('/api/countdown', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', 'x-admin-key': pw, 'x-client-id': CLIENT_ID },
+        body: JSON.stringify(cdData)
+      }, 6000);
+      if (r.ok) { toast('倒计时已保存 ✓'); return; }
+      if (r.status === 401) { requireRelogin(); await syncCountdownFromServer(false); return; }
+    } catch (e) {}
+  }
+  try { localStorage.setItem(LS_CD, JSON.stringify(cdData)); } catch (e) {}
+  toast('未检测到后台，倒计时已保存到本地浏览器');
+}
+
+function applyCountdown(o, silent = false) {
+  const next = normalizeCd(o); if (!next) return;
+  if (JSON.stringify(cdData) === JSON.stringify(next)) return;
+  cdData = next; renderCountdown();
+  if ($('mgrBox').style.display !== 'none') renderCdForm();
+  if (!silent) toast('倒计时已同步');
+}
+
+async function syncCountdownFromServer(silent = true) {
+  if (!hasServer) return false;
+  try { const r = await api('/api/countdown', {}, 5000); if (!r.ok) return false; return applyCountdown(await r.json(), silent); } catch (e) { return false; }
+}
+
+$('btnSaveCd').onclick = async () => {
+  const title = $('cdFTitle').value.trim() || DEFAULT_CD.title;
+  const dateLabel = $('cdFDateLabel').value.trim() || DEFAULT_CD.dateLabel;
+  let date = $('cdFDate').value;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = DEFAULT_CD.date;
+  cdData = { title, dateLabel, date };
+  renderCountdown();
+  await persistCountdown();
+};
+$('cdFDate').addEventListener('change', () => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec($('cdFDate').value || '');
+  if (m) $('cdFDateLabel').value = `${+m[1]}年${+m[2]}月${+m[3]}日`;
+});
+
+/* ========== 渲染导航 ========== */
+function renderNav() {
+  const canDrag = isLoggedIn;
+  $('navGrid').innerHTML = navData.map((it, i) => {
+    const c = Math.max(1, Math.min(10, Number(it.c) || 2));
+    const r = Math.max(1, Math.min(10, Number(it.r) || 1));
+    const href = safeHref(it.url);
+    const color = safeColor(it.color);
+    const target = /^https?:/i.test(href) ? ' target="_blank" rel="noopener"' : '';
+    const draggable = canDrag ? ' draggable="true"' : '';
+    return `<a class="nav-item" data-idx="${i}"${draggable} href="${esc(href)}" title="${esc(it.name)}" style="grid-column:span ${c};grid-row:span ${r}"${target}>
+      <div class="nav-tile" style="background:${color}">
+        <div class="tile-inner">
+          <span class="tile-icon"><svg viewBox="0 0 24 24">${ICONS[it.icon] || ICONS.star}</svg></span>
+          <span class="nav-label">${esc(it.name)}</span>
+        </div>
+      </div>
+    </a>`;
+  }).join('');
+  layoutNav();
+}
+
+function computeUnit() {
+  const el = $('navGrid'); const W = el.clientWidth; if (!W) return;
+  const g = Math.max(6, Math.min(16, Math.round(W * 0.012)));
+  const u = (W - 9 * g) / 10;
+  el.style.setProperty('--g', g + 'px'); el.style.setProperty('--u', u + 'px');
+}
+
+function fitOne(tile) {
+  const FS = 0.82;
+  const inner = tile.querySelector('.tile-inner');
+  const icon = tile.querySelector('.tile-icon');
+  const label = tile.querySelector('.nav-label');
+  const availW = tile.clientWidth - parseFloat(getComputedStyle(tile).paddingLeft) - parseFloat(getComputedStyle(tile).paddingRight);
+  const availH = tile.clientHeight - parseFloat(getComputedStyle(tile).paddingTop) - parseFloat(getComputedStyle(tile).paddingBottom);
+  if (availW < 8 || availH < 8) return;
+  const measure = (fs, withIcon) => {
+    inner.style.position = 'absolute'; inner.style.width = availW + 'px'; inner.style.height = 'auto';
+    inner.style.fontSize = fs + 'px'; icon.style.display = withIcon ? '' : 'none';
+    const h = inner.offsetHeight;
+    inner.style.position = ''; inner.style.width = ''; inner.style.height = '';
+    return h;
+  };
+  let best = 0, lo = 9, hi = Math.max(10, Math.floor(availH * 0.95)), useIcon = true;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (measure(m, true) <= availH + 1) { best = m; lo = m + 1; } else hi = m - 1; }
+  if (!best) { useIcon = false; lo = 9; hi = Math.max(10, Math.floor(availH));
+    while (lo <= hi) { const m = (lo + hi) >> 1; if (measure(m, false) <= availH + 1) { best = m; lo = m + 1; } else hi = m - 1; } }
+  if (!best) { icon.style.display = 'none'; label.style.whiteSpace = 'nowrap'; label.style.overflow = 'hidden'; label.style.textOverflow = 'ellipsis'; label.style.maxWidth = availW + 'px'; inner.style.fontSize = Math.round(9 * FS) + 'px'; return; }
+  label.style.whiteSpace = 'normal'; label.style.overflow = 'visible'; label.style.textOverflow = 'clip'; label.style.maxWidth = '100%';
+  icon.style.display = useIcon ? '' : 'none'; inner.style.fontSize = Math.round(best * FS) + 'px';
+}
+function refit() { $('navGrid').querySelectorAll('.nav-tile').forEach(fitOne); }
+let ro = null;
+function layoutNav() { computeUnit(); requestAnimationFrame(refit); }
+
+/* ========== 拖拽排序 ========== */
+function moveItem(from, to, after) {
+  if (from == null || isNaN(from) || isNaN(to)) return;
+  if (from === to && !after) return;
+  const [m] = navData.splice(from, 1);
+  let ins = after ? to + 1 : to;
+  if (from < ins) ins--;
+  navData.splice(ins, 0, m);
+  renderNav(); renderList(); persistNav();
+}
+function clearDropMarks(container, itemSel) {
+  container.querySelectorAll(itemSel + '.drop-before, ' + itemSel + '.drop-after').forEach(el => el.classList.remove('drop-before', 'drop-after'));
+}
+/* axis: 'x' 按左右半判定（网格），'y' 按上下半判定（列表） */
+function bindDragSort(container, itemSel, axis) {
+  container.addEventListener('dragstart', e => {
+    const it = e.target.closest(itemSel);
+    if (!it || it.getAttribute('draggable') !== 'true') return;
+    dragSrc = parseInt(it.dataset.idx, 10);
+    _dragBusy = true;
+    it.classList.add('dragging');
+    e.dataTransfer.effectAllowed = 'move';
+    e.dataTransfer.setData('text/plain', String(dragSrc));
+  });
+  container.addEventListener('dragover', e => {
+    if (dragSrc == null) return;
+    const t = e.target.closest(itemSel);
+    if (!t) return;
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'move';
+    clearDropMarks(container, itemSel);
+    const r = t.getBoundingClientRect();
+    const after = axis === 'y' ? (e.clientY - r.top) > r.height * 0.5 : (e.clientX - r.left) > r.width * 0.5;
+    t.classList.add(after ? 'drop-after' : 'drop-before');
+  });
+  container.addEventListener('dragleave', e => { const t = e.target.closest(itemSel); if (t) t.classList.remove('drop-before', 'drop-after'); });
+  container.addEventListener('drop', e => {
+    if (dragSrc == null) return;
+    const t = e.target.closest(itemSel);
+    if (!t) return;
+    e.preventDefault();
+    const to = parseInt(t.dataset.idx, 10);
+    const r = t.getBoundingClientRect();
+    const after = axis === 'y' ? (e.clientY - r.top) > r.height * 0.5 : (e.clientX - r.left) > r.width * 0.5;
+    clearDropMarks(container, itemSel);
+    moveItem(dragSrc, to, after);
+  });
+  container.addEventListener('dragend', () => {
+    const cur = document.querySelector(itemSel + '.dragging'); if (cur) cur.classList.remove('dragging');
+    clearDropMarks(container, itemSel);
+    dragSrc = null; _dragBusy = false; flushPendingExternal();
+  });
+}
+
+/* ========== 天气（彩云天气 · 已接入 天气.txt 中的 Upstream） ========== */
+/*
+  注意：生产环境如不想在 HTML 中暴露彩云 Token，建议在 CWU 后端
+  /api/weather 中代理下面的 Upstream，并让前端只请求 /api/weather。
+*/
+const CAIYUN_UPSTREAM = 'https://api.caiyunapp.com/v2.5/96Ly7wgKGq6FhllM/120.925,30.024/weather';
+const CAIYUN_API = CAIYUN_UPSTREAM + '?lang=zh_CN&hourly=48&daily=7&returnDailyData=true&alert=true&realtime=true';
+
+const CORS_PROXIES = [
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+  u => 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(u)
+];
+
+const SKY = {
+  CLEAR_DAY:'晴', CLEAR_NIGHT:'晴',
+  PARTLY_CLOUDY_DAY:'多云', PARTLY_CLOUDY_NIGHT:'多云',
+  CLOUDY:'阴',
+  LIGHT_RAIN:'小雨', MODERATE_RAIN:'中雨', HEAVY_RAIN:'大雨', STORM_RAIN:'暴雨',
+  LIGHT_SNOW:'小雪', MODERATE_SNOW:'中雪', HEAVY_SNOW:'大雪', STORM_SNOW:'暴雪',
+  THUNDERSTORM:'雷雨',
+  FOG:'雾', HAZE:'霾', WIND:'风',
+  STRONG_GALE:'强风', WHOLE_GALE:'大风', HURRICANE:'飓风', STORM:'风暴'
+};
+
+function isObj(o) { return o && typeof o === 'object'; }
+function isPlainObj(o) { return o && typeof o === 'object' && !Array.isArray(o); }
+function isNumLike(s) { return /^[-+]?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i.test(String(s).trim()); }
+function isMeaningful(v) {
+  if (v == null || v === '') return false;
+  if (Array.isArray(v)) return v.length > 0;
+  if (isPlainObj(v)) return Object.keys(v).length > 0;
+  return true;
+}
+
+function pickNumber(v, keys) {
+  if (v == null) return null;
+  if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+  if (typeof v === 'string') {
+    const t = String(v).trim();
+    return isNumLike(t) ? parseFloat(t) : null;
+  }
+  if (Array.isArray(v)) {
+    for (let i = 0; i < v.length; i++) {
+      const n = pickNumber(v[i], keys);
+      if (n != null) return n;
+    }
+    return null;
+  }
+  if (typeof v === 'object') {
+    const defaultKeys = ['value','val','v','temperature','temp','apparent_temperature','feels_like','average','avg','mean','realtime','local','precipitation','amount','max','min','probability','humidity','visibility','cloudrate'];
+    const ks = keys && keys.length ? keys : defaultKeys;
+    for (let i = 0; i < ks.length; i++) {
+      const k = ks[i];
+      if (Object.prototype.hasOwnProperty.call(v, k)) {
+        const n = pickNumber(v[k], undefined);
+        if (n != null) return n;
+      }
+    }
+    const skip = { date:1, dt:1, day:1, skycon:1, text:1, description:1, desc:1, category:1, primary:1, aqi:1, pm25:1, pm10:1, so2:1, no2:1, o3:1, co:1, status:1, tzshift:1, timezone:1 };
+    for (const k in v) {
+      if (!Object.prototype.hasOwnProperty.call(v, k) || skip[k]) continue;
+      const n = pickNumber(v[k], undefined);
+      if (n != null) return n;
+    }
+  }
+  return null;
+}
+
+function toArray(v) {
+  if (v == null) return [];
+  if (Array.isArray(v)) return v;
+  if (isPlainObj(v)) {
+    const buckets = ['08h','24h','48h','168h','values','value','items'];
+    for (let i = 0; i < buckets.length; i++) {
+      if (Array.isArray(v[buckets[i]])) return v[buckets[i]];
+    }
+    const keys = Object.keys(v).filter(k => /^\d+$/.test(k)).sort((a,b)=>+a - +b);
+    if (keys.length > 1) return keys.map(k => v[k]);
+  }
+  return [v];
+}
+
+function pickSeries(source, names) {
+  if (!isObj(source)) return [];
+  for (let i = 0; i < names.length; i++) {
+    const val = source[names[i]];
+    const arr = toArray(val);
+    if (arr.length && arr.some(isMeaningful)) return arr;
+  }
+  return [];
+}
+
+function dateOf(v) {
+  if (v && typeof v === 'object') return v.date || v.dt || v.day || null;
+  return null;
+}
+
+function normSky(v) {
+  if (v == null) return '';
+  const s = String(v);
+  if (SKY[s]) return s;
+  if (/CLEAR|SUN|晴/i.test(s)) return /NIGHT/i.test(s) ? 'CLEAR_NIGHT' : 'CLEAR_DAY';
+  if (/PARTLY|少云|多云/i.test(s)) return /NIGHT/i.test(s) ? 'PARTLY_CLOUDY_NIGHT' : 'PARTLY_CLOUDY_DAY';
+  if (/CLOUDY|阴/i.test(s)) return 'CLOUDY';
+  if (/THUNDER|雷/i.test(s)) return 'THUNDERSTORM';
+  if (/STORM|暴雨/i.test(s)) return 'STORM_RAIN';
+  if (/HEAVY_RAIN|大雨/i.test(s)) return 'HEAVY_RAIN';
+  if (/MODERATE_RAIN|中雨/i.test(s)) return 'MODERATE_RAIN';
+  if (/LIGHT_RAIN|小雨/i.test(s)) return 'LIGHT_RAIN';
+  if (/RAIN/i.test(s)) return 'LIGHT_RAIN';
+  if (/HEAVY_SNOW|大雪/i.test(s)) return 'HEAVY_SNOW';
+  if (/MODERATE_SNOW|中雪/i.test(s)) return 'MODERATE_SNOW';
+  if (/LIGHT_SNOW|小雪/i.test(s)) return 'LIGHT_SNOW';
+  if (/SNOW/i.test(s)) return 'LIGHT_SNOW';
+  if (/FOG|雾/i.test(s)) return 'FOG';
+  if (/HAZE|霾/i.test(s)) return 'HAZE';
+  if (/WIND|GALE|HURRICANE|STORM|风/i.test(s)) return 'WIND';
+  return s;
+}
+
+function skyText(v) {
+  const k = normSky(v);
+  return SKY[k] || (k || '');
+}
+
+function skyIcon(v) {
+  const c = (inner) => `<svg viewBox="0 0 24 24">${inner}</svg>`;
+  const k = normSky(v);
+  if (!k) return c('<circle cx="12" cy="12" r="6"/>');
+  if (k.startsWith('CLEAR')) return c('<circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/>');
+  if (k.startsWith('PARTLY')) return c('<circle cx="8.5" cy="8.5" r="3"/><path d="M8.5 1.5v1.5M1.5 8.5H3M3.4 3.4l1 1M13.6 3.4l-1 1"/><path d="M8 18h9a3.8 3.8 0 0 0 .4-7.56A5.6 5.6 0 0 0 6.6 11.5 3.3 3.3 0 0 0 7 18z"/>');
+  if (k === 'THUNDERSTORM') return c('<path d="M7 14h9a3.6 3.6 0 0 0 .4-7.16A5.4 5.4 0 0 0 6.2 7.5 3.2 3.2 0 0 0 6.5 14z"/><path d="M12 14l-2 4h3l-2 4"/>');
+  if (k.includes('RAIN') || k.includes('STORM_RAIN')) return c('<path d="M7 14h9a3.6 3.6 0 0 0 .4-7.16A5.4 5.4 0 0 0 6.2 7.5 3.2 3.2 0 0 0 6.5 14z"/><path d="M8 17l-1 3M12 17l-1 3M16 17l-1 3"/>');
+  if (k.includes('SNOW')) return c('<path d="M7 14h9a3.6 3.6 0 0 0 .4-7.16A5.4 5.4 0 0 0 6.2 7.5 3.2 3.2 0 0 0 6.5 14z"/><path d="M8 18h0M12 19h0M16 18h0" stroke-width="2.4"/>');
+  if (k === 'FOG' || k === 'HAZE') return c('<path d="M5 8h14M4 12h16M5 16h14"/>');
+  if (k.includes('WIND') || k === 'STRONG_GALE' || k === 'WHOLE_GALE' || k === 'HURRICANE') return c('<path d="M3 8h11a3 3 0 1 0-3-3M3 12h15a3 3 0 1 1-3 3M3 16h9a2.5 2.5 0 1 1-2.5 2.5"/>');
+  return c('<path d="M7 18h10a4 4 0 0 0 .4-7.98A6 6 0 0 0 5.6 11 3.5 3.5 0 0 0 6 18z"/>');
+}
+
+function getAqi(now) {
+  const a = now && (now.aqi || now.air_quality || now.airQuality);
+  if (!a) return '';
+  const cat = a.category || a.quality || a.level;
+  if (cat && typeof cat === 'object') return cat.cn || cat.text || cat.name || '';
+  if (cat) return String(cat);
+  const first = a['0'] || a[0];
+  let pm = null;
+  if (first && typeof first === 'object') pm = first.pm25 != null ? first.pm25 : first['pm2_5'];
+  if (pm == null && typeof a === 'object') pm = a.pm25 != null ? a.pm25 : a['pm2_5'];
+  return pm != null ? 'PM2.5 ' + pm : '';
+}
+
+function normalizeHourly(hourly) {
+  const h = hourly || {};
+  const tSeries = pickSeries(h, ['temperature','temperature_24h','temp','temperatures']);
+  const tArr = tSeries.map(v => pickNumber(v, ['value','temperature','temp','val']));
+
+  let pArr = [];
+  const p = h.precipitation || h.precip || h.rain || h.precipitation_24h || {};
+  if (Array.isArray(p)) {
+    pArr = p.map(v => pickNumber(v, ['average','avg','value','val','realtime','local','amount','precipitation','probability']));
+  } else if (isObj(p)) {
+    const avgSeries = pickSeries(p, ['average','avg','realtime','value','amount','precipitation','rain']);
+    if (avgSeries.length) pArr = avgSeries.map(v => pickNumber(v, ['value','val','average','avg','amount','probability']));
+
+    const hasNumeric = pArr.some(x => typeof x === 'number' && Number.isFinite(x));
+    const probSeries = hasNumeric ? [] : pickSeries(p, ['probability','prob','probability_24h']);
+    if (probSeries.length) {
+      pArr = probSeries.map(v => {
+        const n = pickNumber(v, ['value','val','probability','prob']);
+        if (n == null) return null;
+        return n > 1 ? n / 100 : n;
+      });
+    }
+  }
+
+  if (!pArr.length) {
+    const alt = pickSeries(h, ['rain','rainfall']);
+    pArr = alt.map(v => pickNumber(v, ['value','amount','val']));
+  }
+
+  const sSeries = pickSeries(h, ['skycon','skycon_24h','sky_con','condition','skycon_08h','skycon_48h']);
+  const skyArr = sSeries.map(v => {
+    if (typeof v === 'string') return v;
+    if (isObj(v)) return v.value || v.skycon || v.condition || v.text || null;
+    return null;
+  });
+
+  return {
+    temperature: tArr,
+    precipitation: { average: pArr },
+    skycon: skyArr,
+    description: h.description || h.desc || ''
+  };
+}
+
+function normalizeDaily(daily) {
+  const d = daily || {};
+  const skySeries = pickSeries(d, ['skycon','skycon_08h','skycon_24h','skycon_168h']);
+  const skyValues = skySeries.map(v => {
+    if (typeof v === 'string') return v;
+    if (isObj(v)) return v.value || v.skycon || v.condition || null;
+    return null;
+  });
+  const skyDates = skySeries.map(dateOf);
+
+  const temps = [];
+  const t = d.temperature;
+
+  if (Array.isArray(t)) {
+    for (let i = 0; i < t.length; i++) {
+      temps.push({
+        date: dateOf(t[i]),
+        max: pickNumber(t[i], ['max','day','value']),
+        min: pickNumber(t[i], ['min','night'])
+      });
+    }
+  } else if (isObj(t)) {
+    const bucket = Array.isArray(t['08h']) ? t['08h'] :
+                   Array.isArray(t['24h']) ? t['24h'] :
+                   Array.isArray(t['168h']) ? t['168h'] :
+                   Array.isArray(t['values']) ? t['values'] : null;
+
+    if (bucket) {
+      for (let i = 0; i < bucket.length; i++) {
+        temps.push({
+          date: dateOf(bucket[i]),
+          max: pickNumber(bucket[i], ['max','day','value']),
+          min: pickNumber(bucket[i], ['min','night'])
+        });
+      }
+    }
+
+    if (!temps.length) {
+      const maxSeries = pickSeries(t, ['max','day','max_08h']);
+      const minSeries = pickSeries(t, ['min','night','min_08h']);
+      const len = Math.max(maxSeries.length, minSeries.length);
+      for (let i = 0; i < len; i++) {
+        const mv = maxSeries[i];
+        const mnv = minSeries[i];
+        temps.push({
+          date: dateOf(mv) || dateOf(mnv),
+          max: pickNumber(mv, ['max','value']),
+          min: pickNumber(mnv, ['min','value'])
+        });
+      }
+    }
+  }
+
+  const len = Math.max(skyValues.length, temps.length);
+  const skyOut = [], maxOut = [], minOut = [];
+
+  for (let i = 0; i < len; i++) {
+    let fallbackSky = null;
+    if (temps[i]) {
+      if (typeof temps[i].value === 'string') fallbackSky = temps[i].value;
+      else if (temps[i].skycon) fallbackSky = temps[i].skycon;
+    }
+    skyOut.push({
+      date: skyDates[i] || (temps[i] ? temps[i].date : null),
+      value: skyValues[i] || fallbackSky || null
+    });
+    maxOut.push(temps[i] ? temps[i].max : null);
+    minOut.push(temps[i] ? temps[i].min : null);
+  }
+
+  return {
+    skycon_08h: skyOut,
+    temperature: { max: maxOut, min: minOut }
+  };
+}
+
+function unwrapWeather(raw) {
+  let cur = raw;
+  for (let i = 0; i < 5; i++) {
+    if (!cur) return null;
+    if (cur.now || cur.hourly || cur.daily) return cur;
+    const r = cur.result, d = cur.data, p = cur.payload;
+    const nxt = (r && typeof r === 'object' && !Array.isArray(r)) ? r :
+                (d && typeof d === 'object' && !Array.isArray(d)) ? d :
+                (p && typeof p === 'object' && !Array.isArray(p)) ? p : null;
+    if (!nxt) return cur;
+    cur = nxt;
+  }
+  return cur;
+}
+
+function normalizeWeather(raw) {
+  let root = unwrapWeather(raw);
+  if (!root) return null;
+
+  if (root.status && String(root.status).toLowerCase() !== 'ok' && root.status !== 'success' && !root.now && !root.hourly && !root.daily) {
+    return null;
+  }
+
+  const nowRaw = root.now || root.current || root.realtime || root;
+  const hourly = normalizeHourly(root.hourly || root.hourly_24h || root.realtime_hourly || {});
+  const daily = normalizeDaily(root.daily || root.daily_7d || root.forecast_daily || {});
+
+  const temp = pickNumber(nowRaw, ['temperature','temp','apparent_temperature','feels_like']);
+  const feels = pickNumber(nowRaw, ['apparent_temperature','feels_like','feelsLike','temperature']);
+
+  const condition = nowRaw.condition && typeof nowRaw.condition === 'object' ? nowRaw.condition : null;
+  const weather = nowRaw.weather && typeof nowRaw.weather === 'object' ? nowRaw.weather : null;
+  const skyRaw = nowRaw.skycon ||
+                 nowRaw.sky_con ||
+                 (condition && condition.code) ||
+                 (weather && weather.id) ||
+                 (weather && weather.text) ||
+                 (hourly.skycon && hourly.skycon[0]);
+
+  const now = {
+    temperature: temp,
+    feels_like: feels != null ? feels : temp,
+    skycon: normSky(skyRaw),
+    aqi: getAqi(nowRaw)
+  };
+
+  const hasHourlyT = hourly.temperature.some(x => typeof x === 'number' && Number.isFinite(x));
+  const hasDailySky = daily.skycon_08h.some(x => x && x.value != null && x.value !== '');
+  const hasDailyMax = daily.temperature.max.some(x => typeof x === 'number' && Number.isFinite(x));
+  const hasDailyMin = daily.temperature.min.some(x => typeof x === 'number' && Number.isFinite(x));
+  const hasDaily = hasDailySky || hasDailyMax || hasDailyMin;
+
+  if (temp == null && !hasHourlyT && !hasDaily && !now.skycon) return null;
+
+  const fkp = (raw && raw.forecast_keypoint) || root.forecast_keypoint || nowRaw.forecast_keypoint || hourly.description || '';
+
+  const skyOut = daily.skycon_08h.slice();
+  const maxOut = daily.temperature.max.slice();
+  const minOut = daily.temperature.min.slice();
+  const len = Math.max(skyOut.length, maxOut.length, minOut.length);
+
+  while (skyOut.length < len) skyOut.push({ date: null, value: null });
+  while (maxOut.length < len) maxOut.push(null);
+  while (minOut.length < len) minOut.push(null);
+
+  if (!len) {
+    const nowISO = new Date().toISOString();
+    const validT = hourly.temperature.filter(x => typeof x === 'number' && Number.isFinite(x));
+    const mx = validT.length ? Math.max.apply(null, validT) : temp;
+    const mn = validT.length ? Math.min.apply(null, validT) : temp;
+    skyOut.push({ date: nowISO, value: now.skycon || (hourly.skycon && hourly.skycon[0]) || null });
+    maxOut.push(mx);
+    minOut.push(mn);
+  }
+
+  return {
+    now: now,
+    daily: { skycon_08h: skyOut, temperature: { max: maxOut, min: minOut } },
+    hourly: hourly,
+    forecast_keypoint: fkp
+  };
+}
+
+async function fetchWeatherFresh() {
+  return new Promise(resolve => {
+    const localCandidates = [
+      ['/api/weather?lang=zh_CN&hourly=48&daily=7&returnDailyData=true&alert=true&realtime=true', 4500],
+      ['/api/weather', 4500]
+    ];
+
+    const remoteCandidates = [[CAIYUN_API, 8000]];
+    CORS_PROXIES.forEach(fn => remoteCandidates.push([fn(CAIYUN_API), 10000]));
+
+    const cands = localCandidates.concat(remoteCandidates);
+    let remaining = cands.length, done = false;
+    const ctrls = [];
+
+    const fail = () => { if (--remaining === 0 && !done) resolve(null); };
+    const win = w => { if (done) return; done = true; ctrls.forEach(c => c && c.abort()); resolve(w); };
+
+    cands.forEach(([u, ms]) => {
+      const c = new AbortController();
+      ctrls.push(c);
+      const to = setTimeout(() => { c.abort(); fail(); }, ms);
+      fetch(u, { signal: c.signal, headers: { Accept: 'application/json' } })
+        .then(r => {
+          if (!r.ok) throw new Error(String(r.status));
+          return r.text();
+        })
+        .then(txt => {
+          if (!txt) throw new Error('empty');
+          return JSON.parse(txt);
+        })
+        .then(j => {
+          clearTimeout(to);
+          const w = normalizeWeather(j);
+          if (w) win(w); else fail();
+        })
+        .catch(() => { clearTimeout(to); fail(); });
+    });
+  });
+}
+
+let hourData = null;
+
+function fmtDay(dateISO, i) {
+  let d;
+  if (dateISO) d = new Date(dateISO);
+  else d = new Date(Date.now() + i * 864e5);
+  return i === 0 ? '今天' : i === 1 ? '明天' : DAY_CN[d.getDay()];
+}
+
+function fmtTempText(v) {
+  return v == null ? '--' : (Math.round(v) + '℃');
+}
+
+function mood(mx, mn) {
+  if (mx == null || mn == null) return '';
+  const t = (mx + mn) / 2;
+  return t >= 28 ? '炎热' : t >= 22 ? '温暖' : t >= 15 ? '凉爽' : t >= 8 ? '微凉' : '寒冷';
+}
+
+const DAY_CN = ['周日','周一','周二','周三','周四','周五','周六'];
+
+function renderWeather(w) {
+  const now = (w && w.now) || {};
+  const daily = (w && w.daily) || {};
+  const hourly = (w && w.hourly) || {};
+
+  $('wTemp').textContent = now.temperature != null ? (Math.round(now.temperature) + '°') : '--°';
+
+  const aqi = now.aqi || '';
+  const skyNow = skyText(now.skycon);
+
+  let s1 = w.forecast_keypoint;
+  if (!s1) {
+    const parts = [];
+    if (now.temperature != null) parts.push('当前约 ' + Math.round(now.temperature) + '℃');
+    if (skyNow) parts.push(skyNow);
+    s1 = parts.length ? parts.join('，') + '。' : '暂无天气描述。';
+  }
+
+  const feels = now.feels_like != null ? Number(now.feels_like).toFixed(1) : '--';
+  const s2 = '体感温度 ' + feels + '℃' + (aqi ? '，空气质量 ' + aqi : '') + '。';
+
+  $('wDesc').innerHTML = esc(String(s1)) + '<br>' + esc(String(s2));
+  $('wSky').innerHTML = skyIcon(now.skycon);
+
+  const days = (daily.skycon_08h || []).slice(0, 5);
+  const tMax = (daily.temperature && daily.temperature.max) ? daily.temperature.max : [];
+  const tMin = (daily.temperature && daily.temperature.min) ? daily.temperature.min : [];
+
+  if (days.length) {
+    $('wList').innerHTML = days.map((d, i) => {
+      const mx = tMax[i];
+      const mn = tMin[i];
+      const desc = skyText(d.value);
+      const moodText = mood(mx, mn);
+      const note = [desc, moodText].filter(Boolean).join('，');
+      return `<div class="w-row">
+        <div class="w-day">${esc(fmtDay(d.date, i))}</div>
+        <div class="w-temps">${esc(fmtTempText(mx))}<br>${esc(fmtTempText(mn))}</div>
+        <div class="w-ic">${skyIcon(d.value)}</div>
+        <div class="w-note">${esc(note || '暂无')}</div>
+      </div>`;
+    }).join('');
+  } else {
+    $('wList').innerHTML = '<div class="w-row"><div class="w-note">暂无未来天气数据</div></div>';
+  }
+
+  hourData = hourly;
+  drawChart(hourly);
+
+  const n = new Date();
+  $('wUpd').textContent = '更新于 ' + String(n.getHours()).padStart(2, '0') + ':' + String(n.getMinutes()).padStart(2, '0');
+}
+
+function renderPlaceholder() {
+  $('wTemp').textContent = '--°';
+  $('wSky').innerHTML = '';
+  $('wDesc').innerHTML = '<span class="skel" style="height:14px;width:70%;margin:6px 0"></span><span class="skel" style="height:14px;width:55%;margin:6px 0"></span>';
+  $('wList').innerHTML = Array(4).fill(0).map(() => `<div class="w-row"><span class="skel" style="width:40px;height:16px"></span><span class="skel" style="width:48px;height:30px"></span><span class="skel" style="width:34px;height:34px;border-radius:50%"></span><span class="skel" style="flex:1;height:16px"></span></div>`).join('');
+  drawChart(null);
+}
+
+function renderWeatherEmpty(msg) {
+  $('wTemp').textContent = '--°';
+  $('wSky').innerHTML = '';
+  $('wDesc').textContent = msg;
+  $('wList').innerHTML = '';
+  hourData = null;
+  drawChart(null);
+  $('wUpd').textContent = '';
+}
+
+const W_CACHE = 'chunhui_weather';
+
+function readCacheRaw() {
+  try {
+    const s = localStorage.getItem(W_CACHE);
+    if (!s) return null;
+    const o = JSON.parse(s);
+    if (o && o.w) return o;
+    if (o && o.now) return { t: 0, w: o };
+    return null;
+  } catch (e) { return null; }
+}
+
+function getCachedWeather(maxAgeMs) {
+  const c = readCacheRaw();
+  if (!c) return null;
+  if (maxAgeMs && c.t && Date.now() - c.t > maxAgeMs) return null;
+  const n = normalizeWeather(c.w);
+  return n ? { w: n, t: c.t } : null;
+}
+
+function writeCache(w) {
+  try {
+    const n = normalizeWeather(w) || w;
+    localStorage.setItem(W_CACHE, JSON.stringify({ t: Date.now(), w: n }));
+  } catch (e) {}
+}
+
+async function loadWeather(initial) {
+  if (initial) {
+    const c = getCachedWeather(12 * 60 * 60 * 1000);
+    if (c) renderWeather(c.w);
+    else renderPlaceholder();
+  }
+
+  const fresh = await fetchWeatherFresh();
+  if (fresh) {
+    writeCache(fresh);
+    renderWeather(fresh);
+    return;
+  }
+
+  if (initial) {
+    const c = getCachedWeather(7 * 24 * 60 * 60 * 1000);
+    if (c) renderWeather(c.w);
+    else renderWeatherEmpty('无法连接彩云天气，请检查网络、API 令牌或后端 /api/weather');
+  }
+}
+
+function drawChart(h) {
+  const cv = $('chart'), wrap = $('chartWrap');
+  if (!cv || !wrap) return;
+
+  const dpr = window.devicePixelRatio || 1;
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  if (W < 1 || H < 1) return;
+
+  cv.width = W * dpr;
+  cv.height = H * dpr;
+  const g = cv.getContext('2d');
+  g.scale(dpr, dpr);
+  g.clearRect(0, 0, W, H);
+
+  const pl = 48, pr = 48, pt = 16, pb = 28, pw = W - pl - pr, ph = H - pt - pb;
+
+  let temps = [], precs = [], n = 0;
+  if (h && Array.isArray(h.temperature) && h.temperature.length) {
+    const rawT = h.temperature;
+    const rawP = (h.precipitation && Array.isArray(h.precipitation.average)) ? h.precipitation.average : [];
+    n = Math.max(rawT.length, rawP.length);
+    temps = Array.from({ length: n }, function(_, i) {
+      const v = rawT[i];
+      return typeof v === 'number' && Number.isFinite(v) ? v : null;
+    });
+    precs = Array.from({ length: n }, function(_, i) {
+      const v = rawP[i];
+      return typeof v === 'number' && Number.isFinite(v) ? v : 0;
+    });
+  }
+
+  const validT = temps.filter(v => typeof v === 'number' && Number.isFinite(v));
+
+  g.font = '11px sans-serif';
+  for (let k = 0; k <= 4; k++) {
+    const y = pt + ph * k / 4;
+    g.strokeStyle = '#2e323b';
+    g.beginPath();
+    g.moveTo(pl, y);
+    g.lineTo(W - pr, y);
+    g.stroke();
+  }
+
+  if (!n || !validT.length) {
+    g.fillStyle = '#5b626c';
+    g.textAlign = 'center';
+    g.font = '13px sans-serif';
+    g.fillText('等待天气数据…', W / 2, H / 2);
+    return;
+  }
+
+  let tmin = Math.min.apply(null, validT) - 1;
+  let tmax = Math.max.apply(null, validT) + 1;
+  if (tmax === tmin) tmax = tmin + 1;
+  const pmax = Math.max.apply(null, [0.02].concat(precs)) * 1.5;
+
+  const X = i => pl + pw * i / Math.max(1, n - 1);
+  const Yt = t => pt + ph * (1 - (t - tmin) / (tmax - tmin));
+  const Yp = p => pt + ph * (1 - p / pmax);
+
+  for (let k = 0; k <= 4; k++) {
+    const y = pt + ph * k / 4;
+    g.fillStyle = '#8b93a0';
+    g.textAlign = 'right';
+    g.fillText((tmax - (tmax - tmin) * k / 4).toFixed(0), pl - 8, y + 4);
+    g.textAlign = 'left';
+    const pv = pmax * (1 - k / 4);
+    g.fillText(pv < 0.01 ? '0' : pv.toFixed(2), W - pr + 8, y + 4);
+  }
+
+  for (let i = 0; i < n; i += 3) {
+    g.beginPath();
+    g.moveTo(X(i), pt);
+    g.lineTo(X(i), pt + ph);
+    g.strokeStyle = '#262a33';
+    g.stroke();
+
+    const hr = new Date(Date.now() + i * 3600000).getHours();
+    g.textAlign = 'center';
+    g.fillStyle = '#8b93a0';
+    g.fillText(hr + '时', X(i), H - 8);
+  }
+
+  g.fillStyle = '#e07a6e';
+  const bw = Math.max(4, pw / n * 0.45);
+  precs.forEach((p, i) => {
+    if (p > 0) g.fillRect(X(i) - bw / 2, Yp(p), bw, pt + ph - Yp(p));
+  });
+
+  g.strokeStyle = '#6fa3a6';
+  g.lineWidth = 2;
+  g.beginPath();
+  let started = false;
+  temps.forEach((t, i) => {
+    if (t == null) { started = false; return; }
+    const x = X(i), y = Yt(t);
+    if (!started) { g.moveTo(x, y); started = true; }
+    else g.lineTo(x, y);
+  });
+  g.stroke();
+
+  g.fillStyle = '#8fc0c3';
+  temps.forEach((t, i) => {
+    if (t == null) return;
+    g.beginPath();
+    g.arc(X(i), Yt(t), 2.6, 0, 7);
+    g.fill();
+  });
+}
+
+window.addEventListener('resize', () => drawChart(hourData));
+
+/* ========== 管理面板 ========== */
+let editIdx = -1;
+let pickColor = COLORS[0];
+let pickIcon = 'star';
+let selC = 2;
+let selR = 1;
+let iconFilter = '';
+
+function openPanel() { $('mask').classList.add('show'); $('panel').classList.add('show'); if (isLoggedIn) renderCdForm(); }
+function closePanel() { $('mask').classList.remove('show'); $('panel').classList.remove('show'); }
+$('gear').onclick = openPanel;
+$('mask').onclick = closePanel;
+
+$('btnLogin').onclick = async () => {
+  let pw = $('pw').value.trim(); if (!pw) { pw = 'chunhui2024'; $('pw').value = pw; }
+  const ok = await requireLogin(pw);
+  if (ok) { localStorage.setItem(LS_PW, pw); enterAdmin(); toast('已进入管理（可拖动图标 / 自定义颜色）'); }
+  else toast('密码错误');
+};
+$('pw').addEventListener('keydown', e => e.key === 'Enter' && $('btnLogin').click());
+
+function renderList() {
+  $('itemList').innerHTML = navData.map((it, i) => {
+    const color = safeColor(it.color); const c = Number(it.c) || 2; const r = Number(it.r) || 1;
+    return `<div class="edit-item" data-idx="${i}" draggable="true">
+      <span class="handle" title="按住拖动调整顺序">⠿</span>
+      <div class="nav-tile" style="background:${color}"><div class="tile-inner"><span class="tile-icon"><svg viewBox="0 0 24 24">${ICONS[it.icon] || ICONS.star}</svg></span></div></div>
+      <div class="ei-info"><div class="ei-name">${esc(it.name)} <span style="font-size:10px;color:#6b727c">${c}×${r}</span></div><div class="ei-url">${esc(it.url)}</div></div>
+      <button class="btn btn-g" onclick="editNav(${i})">编辑</button>
+      <button class="btn btn-d" onclick="delNav(${i})">删</button>
+    </div>`;
+  }).join('');
+}
+
+window.editNav = i => {
+  editIdx = i; const it = navData[i];
+  $('fName').value = it.name || ''; $('fUrl').value = it.url || '';
+  pickColor = safeColor(it.color); pickIcon = it.icon || 'star'; selC = Number(it.c) || 2; selR = Number(it.r) || 1;
+  renderPickers(); $('editForm').classList.add('show');
+};
+window.delNav = async i => { navData.splice(i, 1); renderNav(); renderList(); await persistNav(); };
+$('btnAdd').onclick = () => {
+  editIdx = -1; $('fName').value = ''; $('fUrl').value = '';
+  pickColor = COLORS[0]; pickIcon = 'star'; selC = 2; selR = 1; iconFilter = ''; $('iconSearch').value = '';
+  renderPickers(); $('editForm').classList.add('show');
+};
+$('btnCancel').onclick = () => $('editForm').classList.remove('show');
+$('btnSave').onclick = async () => {
+  const name = $('fName').value.trim(); const url = $('fUrl').value.trim();
+  if (!name || !url) return toast('名称和链接不能为空');
+  const it = { name, url, icon: pickIcon, color: pickColor, c: selC, r: selR };
+  editIdx >= 0 ? navData[editIdx] = it : navData.push(it);
+  $('editForm').classList.remove('show'); renderNav(); renderList(); await persistNav();
+};
+
+function renderPickers() {
+  const curHex = normHex(pickColor) || '#000000';
+  $('fColors').innerHTML = COLORS.map(c =>
+    `<div class="sw ${c.toLowerCase() === curHex ? 'on' : ''}" data-c="${c.toLowerCase()}" style="background:${c}" title="${c}" onclick="pickC('${c}')"></div>`
+  ).join('');
+
+  const q = iconFilter.trim().toLowerCase();
+  const keys = Object.keys(ICONS).filter(k => !q || k.toLowerCase().includes(q) || (ICON_NAMES[k] || '').includes(q));
+  $('iconSel').innerHTML = keys.length
+    ? keys.map(k => `<div class="ic-opt ${k === pickIcon ? 'on' : ''}" title="${ICON_NAMES[k] || k}" onclick="pickI('${k}')"><svg viewBox="0 0 24 24">${ICONS[k]}</svg></div>`).join('')
+    : '<div class="ic-empty">没有匹配的图标，换个关键词试试</div>';
+
+  $('sizeSel').innerHTML = SIZES.map((s, i) => {
+    const on = (s.c === selC && s.r === selR) ? 'on' : '';
+    const w = s.c * 10 + (s.c - 1) * 3, h = s.r * 10 + (s.r - 1) * 3;
+    return `<div class="size-chip ${on}" title="${s.tip}" onclick="pickS(${i})"><span class="sc-prev" style="width:${w}px;height:${h}px"></span>${s.label}</div>`;
+  }).join('');
+
+  syncColorPicker();
+}
+window.pickC = c => { setColor(c); };
+window.pickI = k => { pickIcon = k; renderPickers(); };
+window.pickS = i => { selC = SIZES[i].c; selR = SIZES[i].r; renderPickers(); };
+
+$('btnReset').onclick = async () => { navData = DEFAULT_NAV.map(o => ({ ...o })); renderNav(); renderList(); await persistNav(); };
+$('btnOut').onclick = () => { exitAdmin(); toast('已退出管理（拖拽已关闭）'); };
+$('btnPw').onclick = async () => {
+  const old = localStorage.getItem(LS_PW) || 'chunhui2024';
+  const newP = prompt('输入新密码（≥4位）');
+  if (!newP || newP.length < 4) return;
+  if (!hasServer) { localStorage.setItem(LS_PW, newP); toast('密码已修改（仅本机生效）'); return; }
+  try {
+    const r = await api('/api/admin/key', { method: 'PUT', headers: { 'Content-Type': 'application/json', 'x-admin-key': old }, body: JSON.stringify({ key: newP }) }, 6000);
+    if (r.ok) { localStorage.setItem(LS_PW, newP); toast('管理员密码已更新到服务器'); }
+    else if (r.status === 401) toast('原密码错误，未修改');
+    else toast('服务器修改失败');
+  } catch (e) { toast('无法连接服务器，未修改'); }
+};
+
+/* ========== 点击量统计（所有终端来访，同 IP 重复访问累计） ========== */
+const LS_CLICKS = 'chunhui_clicks';
+
+function renderClicks(d) {
+  const el = $('clicks');
+  const total = Number(d && d.count) || 0;
+  if (el) el.textContent = '🔥 总点击量 ' + total.toLocaleString('zh-CN') + ' 次';
+}
+
+async function initClicks() {
+  let d = null;
+  try {
+    const r = await api('/api/clicks', { method: 'POST' }, 4000);
+    if (r.ok) { const j = await r.json(); if (j && typeof j.count === 'number') d = j; }
+  } catch (e) {}
+  if (!d) {
+    try {
+      const r = await api('/api/clicks', {}, 3000);
+      if (r.ok) { const j = await r.json(); if (j && typeof j.count === 'number') d = j; }
+    } catch (e) {}
+  }
+  if (!d) {
+    const n = (parseInt(localStorage.getItem(LS_CLICKS), 10) || 0) + 1;
+    try { localStorage.setItem(LS_CLICKS, String(n)); } catch (e) {}
+    d = { count: n, ips: {} };
+  }
+  renderClicks(d);
+}
+
+/* ========== 启动 ========== */
+initClicks();
+/* 定期同步点击量：其它电脑访问/刷新后，本页数字自动跟进 */
+setInterval(async () => {
+  try {
+    const r = await api('/api/clicks', {}, 3000);
+    if (r.ok) { const j = await r.json(); if (j && typeof j.count === 'number') renderClicks(j); }
+  } catch (e) {}
+}, 5000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) initClicks();
+});
+if (window.ResizeObserver) { ro = new ResizeObserver(() => layoutNav()); ro.observe($('navGrid')); }
+window.addEventListener('orientationchange', () => setTimeout(layoutNav, 300));
+if (document.fonts && document.fonts.ready) document.fonts.ready.then(refit);
+
+bindDragSort($('navGrid'), '.nav-item', 'x');
+bindDragSort($('itemList'), '.edit-item', 'y');
+
+$('iconSearch').addEventListener('input', e => { iconFilter = e.target.value || ''; renderPickers(); });
+
+/* 颜色自定义：滑块 / HEX / 吸管（按钮与滑块是静态节点，事件只绑一次） */
+['rR', 'rG', 'rB'].forEach(id => $(id).addEventListener('input', pickRGB));
+$('hexInput').addEventListener('input', e => pickHexInput(e.target.value));
+$('btnEyedrop').addEventListener('click', openEyeDropper);
+if (!window.EyeDropper) { $('btnEyedrop').disabled = true; $('btnEyedrop').title = '当前浏览器不支持吸管取色（需 Chrome/Edge 100+）'; }
+
+loadNav().then(() => { renderNav(); startRealtime(); });
+loadCountdown();
+setInterval(renderCountdown, 60 * 1000);   /* 跨零点自动刷新天数 */
+loadWeather(true);
+setInterval(() => loadWeather(false), 15 * 60 * 1000); /* 接近天气.txt：Interval: 15 min */
+setInterval(async () => {
+  if (!hasServer) {
+    try { const r = await api('/api/nav', {}, 2500); if (r.ok) { hasServer = true; await syncNavFromServer(true); await syncCountdownFromServer(true); startRealtime(); } } catch (e) {}
+    return;
+  }
+  const alive = typeof EventSource !== 'undefined' && sse && sse.readyState === EventSource.OPEN;
+  if (!alive) { startRealtime(); syncNavFromServer(true); syncCountdownFromServer(true); }
+}, 20000);
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && hasServer) { const alive = typeof EventSource !== 'undefined' && sse && sse.readyState === EventSource.OPEN; if (!alive) { startRealtime(); syncNavFromServer(true); } }
+});
+</script>
+</body>
+</html>

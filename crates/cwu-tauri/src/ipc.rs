@@ -3,7 +3,7 @@ use cwu_core::api::{DownloadOutcome, DownloadProgress};
 use cwu_core::config::FolderSetting;
 use cwu_core::{
     decrypt_update_info, default_subject_tools, fetch_live_anydoor_shortcuts, fetch_live_countdown,
-    is_newer_version, list_directory, test_directory, verify_sha256, verify_sha3_512, APP_VERSION,
+    is_newer_version, list_directory, test_directory, verify_sha3_512, APP_VERSION,
     DEFAULT_UPDATE_PUBLIC_KEY_PEM,
 };
 use serde::Serialize;
@@ -61,11 +61,18 @@ pub fn toggle_main_window(app: &AppHandle) {
     }
 }
 
-pub fn bootstrap_script(proxy_base_url: &str, login_base_url: &str) -> String {
+pub fn bootstrap_script(
+    proxy_base_url: &str,
+    login_base_url: &str,
+    anydoor_proxy_url: &str,
+    anydoor_base_url: &str,
+) -> String {
     format!(
-        "window.__CWU_BOOTSTRAP__ = {{ apiUrl: {}, loginBaseURL: {} }};",
+        "window.__CWU_BOOTSTRAP__ = {{ apiUrl: {}, loginBaseURL: {}, anydoorProxyUrl: {}, anydoorBaseUrl: {} }};",
         serde_json::to_string(proxy_base_url).unwrap_or_else(|_| "\"\"".into()),
         serde_json::to_string(login_base_url).unwrap_or_else(|_| "\"\"".into()),
+        serde_json::to_string(anydoor_proxy_url).unwrap_or_else(|_| "\"\"".into()),
+        serde_json::to_string(anydoor_base_url).unwrap_or_else(|_| "\"\"".into()),
     )
 }
 
@@ -224,10 +231,6 @@ async fn run_update_check_inner(
         }
     };
 
-    if let Some(rand_info) = manifest.random.clone() {
-        *state.random_install_info.lock().unwrap() = Some(rand_info);
-    }
-
     let info = match decrypt_update_info(&manifest.info, &pub_key_pem) {
         Ok(i) => i,
         Err(e) => {
@@ -354,44 +357,6 @@ async fn resolve_save_dir(app: &AppHandle, state: &AppState) -> Option<PathBuf> 
     }
 }
 
-fn resolve_bundled_or_missing(exe_name: &str) -> Value {
-    if !cwu_platform::is_windows_only_tools_supported() {
-        return json!({ "success": false, "error": "not_found" });
-    }
-    match cwu_platform::find_bundled_tool(exe_name) {
-        Some(path) => match cwu_platform::spawn_detached(&path) {
-            Ok(()) => json!({ "success": true }),
-            Err(e) => json!({ "success": false, "error": e.to_string() }),
-        },
-        None => json!({ "success": false, "error": "not_found" }),
-    }
-}
-
-async fn launch_or_prompt_random(state: &AppState, exe_name: &str) -> Value {
-    if !cwu_platform::is_windows_only_tools_supported() {
-        return json!({ "success": false, "error": "Random 桌面小工具仅支持 Windows 平台" });
-    }
-    if let Some(exe) = cwu_platform::find_random_exe(exe_name) {
-        return match cwu_platform::spawn_detached(&exe) {
-            Ok(()) => json!({ "success": true }),
-            Err(_) => json!({ "success": false, "error": "启动失败" }),
-        };
-    }
-    let api = state.api.lock().unwrap().clone();
-    match api.fetch_update_manifest(None, None).await {
-        Ok(manifest) => {
-            if let Some(rand_info) = manifest.random {
-                let version = rand_info.version.clone();
-                *state.random_install_info.lock().unwrap() = Some(rand_info);
-                json!({ "success": false, "needInstall": true, "version": version })
-            } else {
-                json!({ "success": false, "error": "获取安装信息失败" })
-            }
-        }
-        Err(_) => json!({ "success": false, "error": "获取安装信息失败" }),
-    }
-}
-
 fn open_tool_window(app: &AppHandle, state: &AppState, name: &str, hash_route: &str) {
     let label = format!("tool-{name}");
     if let Some(existing) = app.get_webview_window(&label) {
@@ -415,7 +380,12 @@ fn open_tool_window(app: &AppHandle, state: &AppState, name: &str, hash_route: &
     };
 
     let url = WebviewUrl::App(PathBuf::from(format!("toolpage.html#{hash_route}")));
-    let init = bootstrap_script(&state.proxy_base_url, &state.login_base_url);
+    let init = bootstrap_script(
+        &state.proxy_base_url,
+        &state.login_base_url,
+        &state.anydoor_proxy_url,
+        &state.anydoor_base_url,
+    );
     let _ = WebviewWindowBuilder::new(app, &label, url)
         .title("春戊小工具")
         .inner_size(w, h)
@@ -1073,98 +1043,14 @@ pub async fn ipc_send(
                 win.open_devtools();
             }
         }
-        "preference.openNeonSetting" => {
-            let res = resolve_bundled_or_missing("NeonSetting.exe");
-            emit_ipc(&app, "preference.openNeonSetting.reply", vec![res]);
-        }
-        "preference.openPrestoSetting" => {
-            let res = resolve_bundled_or_missing("PrestoSetting.exe");
-            emit_ipc(&app, "preference.openPrestoSetting.reply", vec![res]);
-        }
-        "preference.openRandomSetting" => {
-            let res = launch_or_prompt_random(&st, "RandomSetting.exe").await;
-            emit_ipc(&app, "preference.openRandomSetting.reply", vec![res]);
-        }
-
         // ─── 工具与窗口 ───────────────────────────────────────────
         "tool.open" => {
             let name = arg0.get("name").and_then(|v| v.as_str()).unwrap_or("");
             match name {
                 "lottery" => open_tool_window(&app, &st, "lottery", "/lottery"),
                 "truth" => open_tool_window(&app, &st, "truth", "/truth"),
-                "neon" => {
-                    let mut res = resolve_bundled_or_missing("NeonLauncher.exe");
-                    if let Some(obj) = res.as_object_mut() {
-                        obj.insert("name".into(), json!("neon"));
-                    }
-                    emit_ipc(&app, "tool.open.reply", vec![res]);
-                }
-                "presto" => {
-                    let mut res = resolve_bundled_or_missing("PrestoLauncher.exe");
-                    if let Some(obj) = res.as_object_mut() {
-                        obj.insert("name".into(), json!("presto"));
-                    }
-                    emit_ipc(&app, "tool.open.reply", vec![res]);
-                }
-                "random" => {
-                    let mut res = launch_or_prompt_random(&st, "RandomLauncher.exe").await;
-                    if let Some(obj) = res.as_object_mut() {
-                        obj.insert("name".into(), json!("random"));
-                    }
-                    emit_ipc(&app, "tool.open.reply", vec![res]);
-                }
                 _ => {}
             }
-        }
-        "tool.random.install" => {
-            let info = st.random_install_info.lock().unwrap().clone();
-            let Some(info) = info else {
-                emit_ipc(
-                    &app,
-                    "tool.random.install.reply",
-                    vec![json!({ "ok": false, "error": "未找到安装信息" })],
-                );
-                return Ok(());
-            };
-            let api = st.api.lock().unwrap().clone();
-            let bytes = match api
-                .download_bytes(&info.url, Duration::from_secs(100), 200 * 1024 * 1024)
-                .await
-            {
-                Ok(b) => b,
-                Err(_) => {
-                    emit_ipc(
-                        &app,
-                        "tool.random.install.reply",
-                        vec![json!({ "ok": false, "error": "下载失败" })],
-                    );
-                    return Ok(());
-                }
-            };
-            if !info.sha256.is_empty() && !verify_sha256(&bytes, &info.sha256) {
-                emit_ipc(
-                    &app,
-                    "tool.random.install.reply",
-                    vec![json!({ "ok": false, "error": "校验未通过" })],
-                );
-                return Ok(());
-            }
-            let temp_path = std::env::temp_dir().join(format!("Random_v{}.exe", info.version));
-            if std::fs::write(&temp_path, &bytes).is_err()
-                || cwu_platform::launch_installer(&temp_path).is_err()
-            {
-                emit_ipc(
-                    &app,
-                    "tool.random.install.reply",
-                    vec![json!({ "ok": false, "error": "安装程序启动失败" })],
-                );
-                return Ok(());
-            }
-            emit_ipc(
-                &app,
-                "tool.random.install.reply",
-                vec![json!({ "ok": true })],
-            );
         }
         "tray-menu-action" => match arg0.as_str().unwrap_or("") {
             "show" => show_main_window(&app),

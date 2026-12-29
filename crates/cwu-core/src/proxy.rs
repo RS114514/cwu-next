@@ -19,6 +19,14 @@ pub struct ApiProxyHandle {
 }
 
 impl ApiProxyHandle {
+    pub(crate) fn new(port: u16, base_url: String, shutdown_tx: oneshot::Sender<()>) -> Self {
+        Self {
+            port,
+            base_url,
+            shutdown_tx: Some(shutdown_tx),
+        }
+    }
+
     pub fn shutdown(mut self) {
         if let Some(tx) = self.shutdown_tx.take() {
             let _ = tx.send(());
@@ -34,7 +42,7 @@ impl Drop for ApiProxyHandle {
     }
 }
 
-fn apply_cors(resp_headers: &mut HeaderMap, req_headers: &HeaderMap) {
+pub(crate) fn apply_cors(resp_headers: &mut HeaderMap, req_headers: &HeaderMap) {
     let origin = req_headers
         .get("origin")
         .and_then(|v| v.to_str().ok())
@@ -75,7 +83,7 @@ fn apply_cors(resp_headers: &mut HeaderMap, req_headers: &HeaderMap) {
     );
 }
 
-fn is_hop_or_override_header(name: &str) -> bool {
+pub(crate) fn is_hop_or_override_header(name: &str) -> bool {
     matches!(
         name.to_ascii_lowercase().as_str(),
         "host"

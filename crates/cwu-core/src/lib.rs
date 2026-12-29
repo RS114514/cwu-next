@@ -1,4 +1,5 @@
 pub mod anydoor;
+pub mod anydoor_proxy;
 pub mod api;
 pub mod campus;
 pub mod config;
@@ -20,7 +21,8 @@ pub use anydoor::{
     fetch_live_anydoor_shortcuts, fetch_live_countdown, map_anydoor_icon, resolve_anydoor_url,
     AnydoorNavReply, AnydoorShortcut, CountdownInfo, SubjectTool,
 };
-pub use api::{ApiClient, ArticleItem, RandomToolInfo, SessionInfo, UpdateManifest};
+pub use anydoor_proxy::start_anydoor_proxy;
+pub use api::{ApiClient, ArticleItem, SessionInfo, UpdateManifest};
 pub use campus::{CampusClient, CaptchaResponse, LoginOutcome, MailAttachment, MailItem};
 pub use config::{AppConfig, ConfigStore, FolderSetting};
 pub use files::{list_directory, test_directory, CloudFileEntry};

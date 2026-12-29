@@ -1,4 +1,4 @@
-use cwu_core::{ApiClient, CampusClient, ConfigStore, NoticeStore, RandomToolInfo};
+use cwu_core::{ApiClient, CampusClient, ConfigStore, NoticeStore};
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::AtomicBool;
@@ -13,6 +13,8 @@ pub struct AppState {
     pub api: Mutex<ApiClient>,
     pub proxy_base_url: String,
     pub login_base_url: String,
+    pub anydoor_proxy_url: String,
+    pub anydoor_base_url: String,
     pub data_dir: PathBuf,
     pub socket_connected: AtomicBool,
     pub cookie_valid: AtomicBool,
@@ -23,7 +25,6 @@ pub struct AppState {
     pub last_mail_saved_path: Mutex<Option<PathBuf>>,
     pub mail_cancel: Mutex<Option<CancellationToken>>,
     pub extract_cancel: Mutex<Option<CancellationToken>>,
-    pub random_install_info: Mutex<Option<RandomToolInfo>>,
     pub update_confirm_tx: Mutex<Option<oneshot::Sender<bool>>>,
     pub update_msg_tx: Mutex<HashMap<String, oneshot::Sender<()>>>,
 }

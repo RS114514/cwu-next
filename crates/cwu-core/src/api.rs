@@ -50,14 +50,6 @@ pub struct ArticleItem {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct RandomToolInfo {
-    pub url: String,
-    pub version: String,
-    #[serde(rename = "sha-256", default)]
-    pub sha256: String,
-}
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct UpdateManifest {
     #[serde(default)]
     pub info: String,
@@ -65,8 +57,6 @@ pub struct UpdateManifest {
     pub url: String,
     #[serde(rename = "isHotUpdate", default)]
     pub is_hot_update: serde_json::Value,
-    #[serde(rename = "Random", default)]
-    pub random: Option<RandomToolInfo>,
 }
 
 impl UpdateManifest {

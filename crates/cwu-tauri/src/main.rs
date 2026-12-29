@@ -4,8 +4,8 @@ mod ipc;
 mod state;
 
 use cwu_core::{
-    start_api_proxy, ApiClient, CampusClient, ConfigStore, NeffosClient, NeffosConfig, NoticeStore,
-    WsEvent,
+    start_anydoor_proxy, start_api_proxy, ApiClient, CampusClient, ConfigStore, NeffosClient,
+    NeffosConfig, NoticeStore, WsEvent,
 };
 use ipc::{
     bootstrap_script, emit_ipc, hide_main_window, run_update_check, show_main_window,
@@ -47,6 +47,7 @@ fn main() {
     let api_url = config_store.get().effective_api_url();
     let ws_url = config_store.get().effective_ws_url();
     let login_base_url = config_store.get().effective_login_base_url();
+    let anydoor_base_url = config_store.get().effective_anydoor_base_url();
     let auto_wallpaper = config_store.get().auto_change_wallpaper;
 
     let proxy = rt
@@ -55,6 +56,15 @@ fn main() {
     let proxy_base_url = proxy.base_url.clone();
     tracing::info!("local API proxy listening at {proxy_base_url} -> {api_url}");
 
+    let anydoor_proxy = rt
+        .block_on(start_anydoor_proxy(
+            &anydoor_base_url,
+            Some(data_dir.join("anydoor_cache")),
+        ))
+        .expect("failed to start local AnyDoor proxy");
+    let anydoor_proxy_url = anydoor_proxy.base_url.clone();
+    tracing::info!("local AnyDoor proxy listening at {anydoor_proxy_url} -> {anydoor_base_url}");
+
     let app_state = Arc::new(AppState {
         config: Mutex::new(config_store),
         notices: Mutex::new(notice_store),
@@ -62,6 +72,8 @@ fn main() {
         api: Mutex::new(ApiClient::new(&api_url)),
         proxy_base_url: proxy_base_url.clone(),
         login_base_url: login_base_url.clone(),
+        anydoor_proxy_url: anydoor_proxy_url.clone(),
+        anydoor_base_url: anydoor_base_url.clone(),
         data_dir,
         socket_connected: AtomicBool::new(false),
         cookie_valid: AtomicBool::new(false),
@@ -72,7 +84,6 @@ fn main() {
         last_mail_saved_path: Mutex::new(None),
         mail_cancel: Mutex::new(None),
         extract_cancel: Mutex::new(None),
-        random_install_info: Mutex::new(None),
         update_confirm_tx: Mutex::new(None),
         update_msg_tx: Mutex::new(HashMap::new()),
     });
@@ -118,7 +129,12 @@ fn main() {
                 None => (950.0, 594.0, 1.0),
             };
 
-            let init_js = bootstrap_script(&proxy_base_url, &login_base_url);
+            let init_js = bootstrap_script(
+                &proxy_base_url,
+                &login_base_url,
+                &anydoor_proxy_url,
+                &anydoor_base_url,
+            );
             let main_win = WebviewWindowBuilder::new(
                 app,
                 "main",
@@ -298,6 +314,7 @@ fn main() {
         .expect("error while building cwu-tauri application");
 
     let mut proxy_opt = Some(proxy);
+    let mut anydoor_proxy_opt = Some(anydoor_proxy);
     app.run(move |_app_handle, event| match event {
         #[cfg(target_os = "macos")]
         RunEvent::Reopen {
@@ -312,6 +329,9 @@ fn main() {
             ws_cancel.cancel();
             if let Some(p) = proxy_opt.take() {
                 p.shutdown();
+            }
+            if let Some(ap) = anydoor_proxy_opt.take() {
+                ap.shutdown();
             }
         }
         _ => {}

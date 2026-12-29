@@ -4,6 +4,8 @@
   const bootstrap = window.__CWU_BOOTSTRAP__ || {};
   window.apiUrl = bootstrap.apiUrl || "http://10.181.201.165:1908/";
   window.loginBaseURL = bootstrap.loginBaseURL || "http://10.181.200.3";
+  window.anydoorProxyUrl = bootstrap.anydoorProxyUrl || "";
+  window.anydoorBaseUrl = bootstrap.anydoorBaseUrl || "http://10.181.201.182:3008";
 
   const listeners = new Map();
   let tauriListenAttached = false;

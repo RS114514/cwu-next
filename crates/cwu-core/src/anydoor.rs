@@ -120,7 +120,6 @@ pub fn map_anydoor_icon(icon: &str) -> &'static str {
         "politics" => "mdi-scale-balance",
         "history" => "mdi-bank-outline",
         "geo" => "mdi-earth",
-        "brain" => "mdi-brain",
         _ => "mdi-open-in-new",
     }
 }
