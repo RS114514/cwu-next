@@ -2,8 +2,9 @@ use crate::state::AppState;
 use cwu_core::api::{DownloadOutcome, DownloadProgress};
 use cwu_core::config::FolderSetting;
 use cwu_core::{
-    decrypt_update_info, is_newer_version, list_directory, test_directory, verify_sha256,
-    verify_sha3_512, APP_VERSION, DEFAULT_UPDATE_PUBLIC_KEY_PEM,
+    decrypt_update_info, default_subject_tools, fetch_live_anydoor_shortcuts, is_newer_version,
+    list_directory, test_directory, verify_sha256, verify_sha3_512, APP_VERSION,
+    DEFAULT_UPDATE_PUBLIC_KEY_PEM,
 };
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -1060,6 +1061,33 @@ pub async fn ipc_send(
             }
         }
         "font.miss.reply" => {}
+
+        // ─── 春晖任意门与学科工具 ─────────────────────────────────
+        "anydoor.nav.get" => {
+            let anydoor_base = st
+                .config
+                .lock()
+                .unwrap()
+                .get()
+                .effective_anydoor_base_url();
+            let app_bg = app.clone();
+            tokio::spawn(async move {
+                let (live, items) = fetch_live_anydoor_shortcuts(&anydoor_base).await;
+                emit_ipc(
+                    &app_bg,
+                    "anydoor.nav.get.reply",
+                    vec![json!({ "ok": true, "live": live, "items": items })],
+                );
+            });
+        }
+        "anydoor.subjects.get" => {
+            let items = default_subject_tools();
+            emit_ipc(
+                &app,
+                "anydoor.subjects.get.reply",
+                vec![json!({ "ok": true, "items": items })],
+            );
+        }
 
         // ─── 更新弹窗确认 ─────────────────────────────────────────
         "update.confirm" => {

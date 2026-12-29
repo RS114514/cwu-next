@@ -5,7 +5,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use thiserror::Error;
 
-use crate::{DEFAULT_AUTO_LOGOUT_TIME, DEFAULT_ENDPOINT, DEFAULT_LOGIN_BASE_URL};
+use crate::{
+    DEFAULT_ANYDOOR_BASE_URL, DEFAULT_AUTO_LOGOUT_TIME, DEFAULT_ENDPOINT, DEFAULT_LOGIN_BASE_URL,
+};
 
 #[derive(Debug, Error)]
 pub enum ConfigError {
@@ -82,6 +84,8 @@ pub struct AppConfig {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub login_base_url: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub anydoor_base_url: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub auto_logout_time: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub update_url: Option<String>,
@@ -105,6 +109,7 @@ impl Default for AppConfig {
             cloud_folder_settings: HashMap::new(),
             api_endpoint: None,
             login_base_url: None,
+            anydoor_base_url: None,
             auto_logout_time: None,
             update_url: None,
             update_public_key_pem: None,
@@ -162,6 +167,15 @@ impl AppConfig {
             .as_deref()
             .filter(|s| !s.trim().is_empty())
             .unwrap_or(DEFAULT_LOGIN_BASE_URL)
+            .trim_end_matches('/')
+            .to_string()
+    }
+
+    pub fn effective_anydoor_base_url(&self) -> String {
+        self.anydoor_base_url
+            .as_deref()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(DEFAULT_ANYDOOR_BASE_URL)
             .trim_end_matches('/')
             .to_string()
     }

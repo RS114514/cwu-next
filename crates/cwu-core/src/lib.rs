@@ -1,3 +1,4 @@
+pub mod anydoor;
 pub mod api;
 pub mod campus;
 pub mod config;
@@ -11,8 +12,13 @@ pub const APP_VERSION: &str = "3.0.0";
 pub const DEFAULT_ENDPOINT: &str = "10.181.201.165:1908/";
 pub const DEFAULT_API_URL: &str = "http://10.181.201.165:1908/";
 pub const DEFAULT_LOGIN_BASE_URL: &str = "http://10.181.200.3";
+pub const DEFAULT_ANYDOOR_BASE_URL: &str = "http://10.181.201.182:3008";
 pub const DEFAULT_AUTO_LOGOUT_TIME: &str = "14d";
 
+pub use anydoor::{
+    default_anydoor_shortcuts, default_subject_tools, fetch_live_anydoor_shortcuts,
+    map_anydoor_icon, resolve_anydoor_url, AnydoorNavReply, AnydoorShortcut, SubjectTool,
+};
 pub use api::{ApiClient, ArticleItem, RandomToolInfo, SessionInfo, UpdateManifest};
 pub use campus::{CampusClient, CaptchaResponse, LoginOutcome, MailAttachment, MailItem};
 pub use config::{AppConfig, ConfigStore, FolderSetting};
