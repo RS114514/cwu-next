@@ -74,13 +74,15 @@ pub fn bootstrap_script(
     } else {
         "linux"
     };
+    let native_glass = cwu_platform::supports_native_glass();
     format!(
-        "window.__CWU_BOOTSTRAP__ = {{ apiUrl: {}, loginBaseURL: {}, anydoorProxyUrl: {}, anydoorBaseUrl: {}, platform: {} }};",
+        "window.__CWU_BOOTSTRAP__ = {{ apiUrl: {}, loginBaseURL: {}, anydoorProxyUrl: {}, anydoorBaseUrl: {}, platform: {}, nativeGlass: {} }};",
         serde_json::to_string(proxy_base_url).unwrap_or_else(|_| "\"\"".into()),
         serde_json::to_string(login_base_url).unwrap_or_else(|_| "\"\"".into()),
         serde_json::to_string(anydoor_proxy_url).unwrap_or_else(|_| "\"\"".into()),
         serde_json::to_string(anydoor_base_url).unwrap_or_else(|_| "\"\"".into()),
         serde_json::to_string(platform).unwrap_or_else(|_| "\"unknown\"".into()),
+        native_glass,
     )
 }
 
@@ -878,7 +880,27 @@ pub async fn ipc_send(
 
         // ─── 设置与外观 ───────────────────────────────────────────
         "dark.toggle" => {
-            tracing::debug!("dark.toggle: {:?}", arg0);
+            let is_dark = arg0.as_bool().unwrap_or(false);
+            tracing::debug!("dark.toggle: {is_dark}");
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
+            if let Some(win) = app.get_webview_window("main") {
+                let theme = if is_dark {
+                    tauri::Theme::Dark
+                } else {
+                    tauri::Theme::Light
+                };
+                let _ = win.set_theme(Some(theme));
+                #[cfg(target_os = "windows")]
+                if cwu_platform::supports_native_glass() {
+                    use tauri::window::{Effect, EffectsBuilder};
+                    let mica = if is_dark {
+                        Effect::MicaDark
+                    } else {
+                        Effect::MicaLight
+                    };
+                    let _ = win.set_effects(EffectsBuilder::new().effect(mica).build());
+                }
+            }
         }
         "preference.get" => {
             let cfg = st.config.lock().unwrap().get().clone();

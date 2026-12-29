@@ -24,8 +24,18 @@
     else detectedPlatform = "linux";
   }
   window.cwuPlatform = detectedPlatform;
+  let nativeGlass = !!bootstrap.nativeGlass;
+  try {
+    const qg = new URLSearchParams(window.location.search).get("glass");
+    if (qg === "1" || qg === "true") nativeGlass = true;
+    else if (qg === "0" || qg === "false") nativeGlass = false;
+  } catch (_) {}
+  window.cwuNativeGlass = nativeGlass;
   try {
     document.documentElement.classList.add("cwu-platform-" + detectedPlatform);
+    document.documentElement.classList.add(
+      nativeGlass ? "cwu-native-glass" : "cwu-no-native-glass"
+    );
   } catch (_) {}
 
   const listeners = new Map();

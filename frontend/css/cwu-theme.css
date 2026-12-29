@@ -4,7 +4,18 @@
 }
 
 html.cwu-platform-macos {
+  --cwu-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", sans-serif;
   --cwu-bar-h: 36px;
+}
+
+html.cwu-platform-windows {
+  --cwu-font: "Segoe UI Variable Text", "Segoe UI", "HarmonyOS Sans SC", "MiSans", "Microsoft YaHei UI", "Microsoft YaHei", "Noto Sans SC", sans-serif;
+  --cwu-bar-h: 32px;
+}
+
+html,
+body {
+  background: transparent;
 }
 
 html,
@@ -17,7 +28,7 @@ body,
   text-rendering: optimizeLegibility;
 }
 
-/* ─── Unified Atmospheric Background (mirrors Anydoor mint/amber glow) ─── */
+/* ─── Base Atmospheric Background (Opaque Fallback / Linux / Win10) ─── */
 .theme--light.v-application {
   background:
     radial-gradient(640px 460px at 6% 4%, rgba(111, 191, 143, 0.22), transparent 68%),
@@ -32,51 +43,309 @@ body,
     #15171c !important;
 }
 
+/* When OS native Liquid Glass / Vibrancy / Mica is active, let the window surface show through */
+html.cwu-native-glass .theme--light.v-application,
+html.cwu-native-glass .theme--dark.v-application {
+  background: transparent !important;
+}
+
 .v-main,
 .v-main__wrap {
   background: transparent !important;
 }
 
-/* ─── Top System Title Bar ─── */
+/* Keep non-iframe pages readable over native glass */
+html.cwu-native-glass .theme--light .v-main__wrap > .container,
+html.cwu-native-glass .theme--light .v-main__wrap > div:not(.ad-full-wrap):not(.tools-shell) {
+  background: rgba(248, 250, 252, 0.78);
+  min-height: calc(100vh - var(--cwu-bar-h));
+}
+
+html.cwu-native-glass .theme--dark .v-main__wrap > .container,
+html.cwu-native-glass .theme--dark .v-main__wrap > div:not(.ad-full-wrap):not(.tools-shell) {
+  background: rgba(21, 23, 28, 0.78);
+  min-height: calc(100vh - var(--cwu-bar-h));
+}
+
+/* ─── Top System Title Bar (shared) ─── */
 .v-system-bar {
   user-select: none;
   -webkit-user-select: none;
+  transition: background-color 0.2s ease;
 }
 
 .theme--light.v-application .v-system-bar {
   background: linear-gradient(
     90deg,
-    rgba(229, 245, 236, 0.90) 0%,
-    rgba(244, 247, 250, 0.88) 45%,
-    rgba(250, 244, 233, 0.88) 100%
+    rgba(229, 245, 236, 0.88) 0%,
+    rgba(244, 247, 250, 0.86) 45%,
+    rgba(250, 244, 233, 0.86) 100%
   ) !important;
   border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
 }
 
 .theme--dark.v-application .v-system-bar {
   background: linear-gradient(
     90deg,
-    rgba(22, 30, 28, 0.90) 0%,
-    rgba(21, 23, 28, 0.90) 45%,
-    rgba(28, 25, 21, 0.90) 100%
+    rgba(22, 30, 28, 0.88) 0%,
+    rgba(21, 23, 28, 0.88) 45%,
+    rgba(28, 25, 21, 0.88) 100%
   ) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.06) !important;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
 }
 
 .v-system-bar .text-caption {
   font-size: 12px !important;
   font-weight: 600 !important;
-  letter-spacing: 0.4px !important;
+  letter-spacing: 0.35px !important;
 }
 
-/* ─── Native macOS Overlay Titlebar Layout ─── */
+/* ─── Shared Navigation Drawer Base ─── */
+.v-navigation-drawer {
+  transition: width 0.22s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s ease !important;
+}
+
+.v-navigation-drawer .v-navigation-drawer__content {
+  display: flex;
+  flex-direction: column;
+}
+
+.v-navigation-drawer .v-navigation-drawer__content > .v-list {
+  background: transparent !important;
+  padding: 10px 10px 12px !important;
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 auto;
+  min-height: 100%;
+  gap: 2px;
+}
+
+.v-navigation-drawer--mini-variant .v-navigation-drawer__content > .v-list {
+  padding: 10px 6px 12px !important;
+}
+
+/* Remove Vuetify's asymmetric shaped pill radius for crisp native symmetry */
+.v-application--is-ltr .v-navigation-drawer .v-list.v-sheet--shaped .v-list-item,
+.v-application--is-ltr .v-navigation-drawer .v-list.v-sheet--shaped .v-list-item::before,
+.v-application--is-ltr .v-navigation-drawer .v-list.v-sheet--shaped .v-list-item > .v-ripple__container {
+  border-radius: 10px !important;
+}
+
+.v-navigation-drawer .v-list-item {
+  position: relative;
+  margin: 1px 0 !important;
+  padding: 0 11px !important;
+  min-height: 36px !important;
+  border-radius: 10px !important;
+  transition: background-color 0.16s ease, box-shadow 0.16s ease, color 0.16s ease, transform 0.12s ease;
+}
+
+.v-navigation-drawer .v-list-item::before {
+  opacity: 0 !important;
+  display: none !important;
+}
+
+.v-navigation-drawer .v-list-item:focus-visible {
+  outline: 2px solid #2e7d32 !important;
+  outline-offset: -2px;
+}
+
+.theme--dark .v-navigation-drawer .v-list-item:focus-visible {
+  outline-color: #9ccc65 !important;
+}
+
+.v-navigation-drawer .v-list-item__icon {
+  margin: 0 12px 0 0 !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  align-self: center !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+}
+
+.v-navigation-drawer .v-list-item__icon .v-icon {
+  font-size: 19px !important;
+}
+
+.v-navigation-drawer .v-list-item__content {
+  padding: 0 !important;
+}
+
+.v-navigation-drawer .v-list-item__title {
+  font-size: 13.5px !important;
+  font-weight: 500 !important;
+  letter-spacing: 0.2px;
+  line-height: 1.35 !important;
+}
+
+.v-navigation-drawer .v-list-item--active .v-list-item__title {
+  font-weight: 600 !important;
+}
+
+.theme--dark .v-navigation-drawer .v-list-item--active .v-list-item__title {
+  color: rgba(255, 255, 255, 0.94) !important;
+}
+
+.theme--dark .v-navigation-drawer .v-list-item--active .v-list-item__icon .v-icon,
+.theme--dark .v-navigation-drawer .v-list-item--active::after {
+  filter: brightness(1.45) saturate(1.15);
+}
+
+/* Collapsed mini rail alignment */
+.v-navigation-drawer--mini-variant .v-list-item {
+  padding: 0 !important;
+  justify-content: center !important;
+  min-height: 38px !important;
+}
+
+.v-navigation-drawer--mini-variant .v-list-item__icon {
+  margin: 0 !important;
+}
+
+/* Crisp hairline divider separating bottom utility group (登录 / 设置 / 关于我们) */
+.v-navigation-drawer .v-list > .mt-auto {
+  margin-top: auto !important;
+  padding-top: 8px;
+  position: relative;
+}
+
+.theme--light .v-navigation-drawer .v-list > .mt-auto::before {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 0 6px 8px;
+  background: rgba(15, 23, 42, 0.08);
+}
+
+.theme--dark .v-navigation-drawer .v-list > .mt-auto::before {
+  content: "";
+  display: block;
+  height: 1px;
+  margin: 0 6px 8px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+/* Subtle secondary styling for 收起导航 toggle */
+.v-navigation-drawer .v-list-item:has(.mdi-chevron-left),
+.v-navigation-drawer .v-list-item:has(.mdi-chevron-right) {
+  margin-top: 6px !important;
+  opacity: 0.68;
+  min-height: 32px !important;
+}
+
+.v-navigation-drawer .v-list-item:has(.mdi-chevron-left):hover,
+.v-navigation-drawer .v-list-item:has(.mdi-chevron-right):hover {
+  opacity: 1;
+}
+
+.v-navigation-drawer .v-list-item:has(.mdi-chevron-left) .v-list-item__title,
+.v-navigation-drawer .v-list-item:has(.mdi-chevron-right) .v-list-item__title {
+  font-size: 12.5px !important;
+  font-weight: 500 !important;
+}
+
+/* Crisp unread badge styling */
+.v-navigation-drawer .v-badge__badge {
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.85);
+}
+
+.theme--dark .v-navigation-drawer .v-badge__badge {
+  box-shadow: 0 0 0 2px rgba(24, 27, 32, 0.85);
+}
+
+/* Default / Linux Sidebar Surface (harmonized frosted gradient) */
+.theme--light.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(226, 244, 235, 0.78) 0%,
+    rgba(241, 246, 248, 0.74) 48%,
+    rgba(249, 241, 226, 0.76) 100%
+  ) !important;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+
+.theme--dark.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 33, 30, 0.78) 0%,
+    rgba(21, 24, 29, 0.80) 50%,
+    rgba(30, 26, 20, 0.78) 100%
+  ) !important;
+  backdrop-filter: blur(22px) saturate(150%);
+  -webkit-backdrop-filter: blur(22px) saturate(150%);
+}
+
+.theme--light.v-application .v-navigation-drawer__border {
+  background-color: rgba(15, 23, 42, 0.06) !important;
+}
+
+.theme--dark.v-application .v-navigation-drawer__border {
+  background-color: rgba(255, 255, 255, 0.06) !important;
+}
+
+.theme--light.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
+  background: rgba(15, 23, 42, 0.045) !important;
+}
+
+.theme--dark.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+.theme--light.v-application .v-navigation-drawer .v-list-item--active {
+  background: rgba(255, 255, 255, 0.88) !important;
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07), inset 0 0 0 1px rgba(15, 23, 42, 0.05);
+}
+
+.theme--dark.v-application .v-navigation-drawer .v-list-item--active {
+  background: rgba(255, 255, 255, 0.10) !important;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   macOS: Native Liquid Glass (26+) / Sidebar Vibrancy (10.15-15)
+   ═══════════════════════════════════════════════════════════════ */
 html.cwu-platform-macos .v-system-bar {
   height: var(--cwu-bar-h) !important;
   padding-left: 76px !important;
+  border-bottom-width: 0.5px !important;
+}
+
+html.cwu-platform-macos .theme--light.v-application .v-system-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(242, 249, 245, 0.48) 0%,
+    rgba(248, 250, 252, 0.44) 55%,
+    rgba(252, 247, 238, 0.46) 100%
+  ) !important;
+  border-bottom-color: rgba(15, 23, 42, 0.07) !important;
+  backdrop-filter: blur(32px) saturate(185%);
+  -webkit-backdrop-filter: blur(32px) saturate(185%);
+}
+
+html.cwu-platform-macos .theme--dark.v-application .v-system-bar {
+  background: linear-gradient(
+    90deg,
+    rgba(22, 28, 28, 0.48) 0%,
+    rgba(24, 26, 32, 0.46) 55%,
+    rgba(30, 27, 22, 0.46) 100%
+  ) !important;
+  border-bottom-color: rgba(255, 255, 255, 0.09) !important;
+  backdrop-filter: blur(32px) saturate(185%);
+  -webkit-backdrop-filter: blur(32px) saturate(185%);
+}
+
+html.cwu-platform-macos.cwu-native-glass .theme--light.v-application .v-system-bar {
+  background: rgba(250, 252, 251, 0.28) !important;
+}
+
+html.cwu-platform-macos.cwu-native-glass .theme--dark.v-application .v-system-bar {
+  background: rgba(24, 27, 32, 0.28) !important;
 }
 
 html.cwu-platform-macos .v-system-bar .window-control-btn,
@@ -93,7 +362,237 @@ html.cwu-platform-macos .v-main {
   padding-top: var(--cwu-bar-h) !important;
 }
 
-/* ─── Windows / Linux Maximize Button ─── */
+/* Liquid Glass sidebar surface */
+html.cwu-platform-macos .theme--light.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(227, 244, 236, 0.72) 0%,
+    rgba(241, 246, 250, 0.66) 50%,
+    rgba(249, 242, 230, 0.68) 100%
+  ) !important;
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.68);
+}
+
+html.cwu-platform-macos .theme--dark.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(23, 35, 32, 0.74) 0%,
+    rgba(22, 25, 31, 0.76) 50%,
+    rgba(33, 28, 21, 0.72) 100%
+  ) !important;
+  backdrop-filter: blur(34px) saturate(190%);
+  -webkit-backdrop-filter: blur(34px) saturate(190%);
+  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.08);
+}
+
+/* Pure translucent glaze when OS native NSGlassEffectView / NSVisualEffectView is active */
+html.cwu-platform-macos.cwu-native-glass .theme--light.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(232, 248, 239, 0.28) 0%,
+    rgba(248, 250, 252, 0.22) 55%,
+    rgba(252, 244, 230, 0.26) 100%
+  ) !important;
+}
+
+html.cwu-platform-macos.cwu-native-glass .theme--dark.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(22, 34, 30, 0.26) 0%,
+    rgba(20, 22, 28, 0.24) 55%,
+    rgba(32, 27, 20, 0.26) 100%
+  ) !important;
+}
+
+html.cwu-platform-macos .theme--light.v-application .v-navigation-drawer__border {
+  background-color: rgba(15, 23, 42, 0.08) !important;
+  width: 0.5px !important;
+}
+
+html.cwu-platform-macos .theme--dark.v-application .v-navigation-drawer__border {
+  background-color: rgba(255, 255, 255, 0.11) !important;
+  width: 0.5px !important;
+}
+
+/* Liquid Glass floating capsule items */
+html.cwu-platform-macos .v-navigation-drawer .v-list-item {
+  border-radius: 10px !important;
+  min-height: 35px !important;
+}
+
+html.cwu-platform-macos .v-navigation-drawer .v-list-item__title {
+  font-size: 13px !important;
+  letter-spacing: 0.15px;
+}
+
+html.cwu-platform-macos .theme--light.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
+  background: rgba(255, 255, 255, 0.44) !important;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.58);
+}
+
+html.cwu-platform-macos .theme--dark.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
+  background: rgba(255, 255, 255, 0.08) !important;
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.10);
+}
+
+html.cwu-platform-macos .theme--light.v-application .v-navigation-drawer .v-list-item--active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.90) 0%,
+    rgba(255, 255, 255, 0.74) 100%
+  ) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    inset 0 0 0 0.5px rgba(15, 23, 42, 0.06),
+    0 4px 14px rgba(15, 23, 42, 0.08),
+    0 1px 2px rgba(15, 23, 42, 0.04) !important;
+}
+
+html.cwu-platform-macos .theme--dark.v-application .v-navigation-drawer .v-list-item--active {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.10) 100%
+  ) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.28),
+    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
+    0 4px 16px rgba(0, 0, 0, 0.32) !important;
+}
+
+html.cwu-platform-macos .v-navigation-drawer .v-list-item:active {
+  transform: scale(0.985);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   Windows 11: Fluent 2 / WinUI 3 Mica NavigationView Sidebar
+   ═══════════════════════════════════════════════════════════════ */
+html.cwu-platform-windows .theme--light.v-application .v-system-bar {
+  background: rgba(243, 246, 249, 0.86) !important;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05) !important;
+}
+
+html.cwu-platform-windows .theme--dark.v-application .v-system-bar {
+  background: rgba(32, 34, 40, 0.86) !important;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.055) !important;
+}
+
+html.cwu-platform-windows.cwu-native-glass .theme--light.v-application .v-system-bar {
+  background: rgba(243, 246, 249, 0.52) !important;
+}
+
+html.cwu-platform-windows.cwu-native-glass .theme--dark.v-application .v-system-bar {
+  background: rgba(30, 32, 38, 0.52) !important;
+}
+
+/* Windows 11 Mica Navigation Pane */
+html.cwu-platform-windows .theme--light.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(232, 244, 238, 0.90) 0%,
+    rgba(241, 245, 249, 0.92) 48%,
+    rgba(248, 242, 232, 0.90) 100%
+  ) !important;
+}
+
+html.cwu-platform-windows .theme--dark.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(25, 34, 32, 0.94) 0%,
+    rgba(27, 29, 35, 0.94) 50%,
+    rgba(34, 30, 24, 0.94) 100%
+  ) !important;
+}
+
+html.cwu-platform-windows.cwu-native-glass .theme--light.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(236, 246, 241, 0.56) 0%,
+    rgba(243, 246, 249, 0.52) 50%,
+    rgba(249, 243, 234, 0.54) 100%
+  ) !important;
+}
+
+html.cwu-platform-windows.cwu-native-glass .theme--dark.v-application .v-navigation-drawer {
+  background: linear-gradient(
+    180deg,
+    rgba(26, 33, 32, 0.54) 0%,
+    rgba(28, 30, 36, 0.52) 50%,
+    rgba(34, 30, 26, 0.54) 100%
+  ) !important;
+}
+
+html.cwu-platform-windows .theme--light.v-application .v-navigation-drawer__border {
+  background-color: rgba(0, 0, 0, 0.055) !important;
+}
+
+html.cwu-platform-windows .theme--dark.v-application .v-navigation-drawer__border {
+  background-color: rgba(255, 255, 255, 0.065) !important;
+}
+
+/* WinUI 3 NavigationView items: crisp 6px radius + 3px left accent indicator pill */
+html.cwu-platform-windows .v-application--is-ltr .v-navigation-drawer .v-list.v-sheet--shaped .v-list-item,
+html.cwu-platform-windows .v-application--is-ltr .v-navigation-drawer .v-list.v-sheet--shaped .v-list-item::before,
+html.cwu-platform-windows .v-application--is-ltr .v-navigation-drawer .v-list.v-sheet--shaped .v-list-item > .v-ripple__container,
+html.cwu-platform-windows .v-navigation-drawer .v-list-item {
+  border-radius: 6px !important;
+}
+
+html.cwu-platform-windows .v-navigation-drawer .v-list-item {
+  min-height: 38px !important;
+  padding: 0 12px 0 14px !important;
+  margin: 1px 0 !important;
+}
+
+html.cwu-platform-windows .v-navigation-drawer--mini-variant .v-list-item {
+  padding: 0 !important;
+}
+
+html.cwu-platform-windows .v-navigation-drawer .v-list-item__title {
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+}
+
+html.cwu-platform-windows .v-navigation-drawer .v-list-item--active .v-list-item__title {
+  font-weight: 600 !important;
+}
+
+html.cwu-platform-windows .theme--light.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
+  background: rgba(0, 0, 0, 0.038) !important;
+}
+
+html.cwu-platform-windows .theme--dark.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
+  background: rgba(255, 255, 255, 0.06) !important;
+}
+
+html.cwu-platform-windows .theme--light.v-application .v-navigation-drawer .v-list-item--active {
+  background: rgba(0, 0, 0, 0.055) !important;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.03) !important;
+}
+
+html.cwu-platform-windows .theme--dark.v-application .v-navigation-drawer .v-list-item--active {
+  background: rgba(255, 255, 255, 0.075) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04) !important;
+}
+
+/* Signature Windows 11 vertical left selection indicator pill */
+html.cwu-platform-windows .v-navigation-drawer .v-list-item--active::after {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 18px;
+  min-height: 0 !important;
+  border-radius: 999px;
+  background-color: currentColor;
+  opacity: 0.95;
+}
+
+/* Windows 11 Fluent caption buttons (minimize / maximize / close) */
 .cwu-max-btn {
   appearance: none;
   border: none;
@@ -111,20 +610,20 @@ html.cwu-platform-macos .v-main {
 }
 
 .theme--light .cwu-max-btn {
-  color: #616161;
+  color: #424242;
 }
 
 .theme--dark .cwu-max-btn {
-  color: #bdbdbd;
+  color: #d4d4d4;
 }
 
 .theme--light .cwu-max-btn:hover {
-  background: #cfd8dc;
-  color: #212121;
+  background: rgba(0, 0, 0, 0.06);
+  color: #111827;
 }
 
 .theme--dark .cwu-max-btn:hover {
-  background: #37474f;
+  background: rgba(255, 255, 255, 0.09);
   color: #ffffff;
 }
 
@@ -133,103 +632,8 @@ html.cwu-platform-macos .v-main {
   line-height: 1;
 }
 
-/* ─── Left Navigation Sidebar (harmonized translucent gradient) ─── */
-.theme--light.v-application .v-navigation-drawer {
-  background: linear-gradient(
-    180deg,
-    rgba(226, 244, 235, 0.78) 0%,
-    rgba(241, 246, 248, 0.74) 48%,
-    rgba(249, 241, 226, 0.76) 100%
-  ) !important;
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-}
-
-.theme--dark.v-application .v-navigation-drawer {
-  background: linear-gradient(
-    180deg,
-    rgba(22, 33, 30, 0.78) 0%,
-    rgba(21, 24, 29, 0.80) 50%,
-    rgba(30, 26, 20, 0.78) 100%
-  ) !important;
-  backdrop-filter: blur(22px);
-  -webkit-backdrop-filter: blur(22px);
-}
-
-.v-navigation-drawer .v-navigation-drawer__content > .v-list {
-  background: transparent !important;
-  padding: 10px 8px !important;
-}
-
-.theme--light.v-application .v-navigation-drawer__border {
-  background-color: rgba(15, 23, 42, 0.06) !important;
-}
-
-.theme--dark.v-application .v-navigation-drawer__border {
-  background-color: rgba(255, 255, 255, 0.06) !important;
-}
-
-/* Sidebar Navigation Pills */
-.v-navigation-drawer .v-list-item {
-  border-radius: 11px !important;
-  margin: 2px 2px !important;
-  padding: 0 12px !important;
-  min-height: 38px !important;
-  transition: background 0.18s ease, box-shadow 0.18s ease, color 0.16s ease;
-}
-
-.v-navigation-drawer--mini-variant .v-list-item {
-  padding: 0 8px !important;
-  justify-content: center;
-}
-
-.v-navigation-drawer .v-list-item::before {
-  border-radius: 11px !important;
-  opacity: 0 !important;
-}
-
-.v-navigation-drawer .v-list-item__title {
-  font-size: 13.5px !important;
-  font-weight: 500 !important;
-  letter-spacing: 0.3px;
-  line-height: 1.4 !important;
-}
-
-.v-navigation-drawer .v-list-item__icon {
-  margin-right: 14px !important;
-}
-
-.theme--light.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
-  background: rgba(255, 255, 255, 0.56) !important;
-}
-
-.theme--dark.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
-  background: rgba(255, 255, 255, 0.06) !important;
-}
-
-.theme--light.v-application .v-navigation-drawer .v-list-item--active {
-  background: rgba(255, 255, 255, 0.88) !important;
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.07), inset 0 0 0 1px rgba(15, 23, 42, 0.05);
-}
-
-.theme--dark.v-application .v-navigation-drawer .v-list-item--active {
-  background: rgba(255, 255, 255, 0.10) !important;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
-}
-
-.theme--light.v-application .v-navigation-drawer .v-list-item--active .v-list-item__title {
-  font-weight: 600 !important;
-}
-
-.theme--dark.v-application .v-navigation-drawer .v-list-item--active .v-list-item__title {
-  font-weight: 600 !important;
-}
-
-/* Override shaped drawer right-side large pill radius for crisp symmetry */
-.v-navigation-drawer .v-list--shaped .v-list-item,
-.v-navigation-drawer .v-list--shaped .v-list-item::before,
-.v-navigation-drawer .v-list--shaped .v-list-item > .v-ripple__container {
-  border-radius: 11px !important;
+html.cwu-platform-windows .v-system-bar .window-control-btn.red {
+  background-color: #c42b1c !important;
 }
 
 /* Thin polished scrollbars */
@@ -261,7 +665,10 @@ html.cwu-platform-macos .v-main {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .v-navigation-drawer .v-list-item {
-    transition: none;
+  .v-navigation-drawer,
+  .v-navigation-drawer .v-list-item,
+  .v-system-bar,
+  .cwu-max-btn {
+    transition: none !important;
   }
 }

@@ -147,13 +147,34 @@ fn main() {
 
             #[cfg(target_os = "macos")]
             {
+                use tauri::window::{Effect, EffectState, EffectsBuilder};
                 builder = builder
+                    .transparent(true)
                     .decorations(true)
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
-                    .traffic_light_position(tauri::LogicalPosition::new(14.0, 20.0));
+                    .traffic_light_position(tauri::LogicalPosition::new(14.0, 20.0))
+                    .effects(
+                        EffectsBuilder::new()
+                            .effects([Effect::LiquidGlassRegular, Effect::Sidebar])
+                            .state(EffectState::FollowsWindowActiveState)
+                            .build(),
+                    );
             }
-            #[cfg(not(target_os = "macos"))]
+            #[cfg(target_os = "windows")]
+            {
+                if cwu_platform::supports_native_glass() {
+                    use tauri::window::{Effect, EffectsBuilder};
+                    builder = builder
+                        .transparent(true)
+                        .no_redirection_bitmap(true)
+                        .decorations(false)
+                        .effects(EffectsBuilder::new().effect(Effect::Mica).build());
+                } else {
+                    builder = builder.decorations(false);
+                }
+            }
+            #[cfg(not(any(target_os = "macos", target_os = "windows")))]
             {
                 builder = builder.decorations(false);
             }
