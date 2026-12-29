@@ -2,8 +2,8 @@ use crate::state::AppState;
 use cwu_core::api::{DownloadOutcome, DownloadProgress};
 use cwu_core::config::FolderSetting;
 use cwu_core::{
-    decrypt_update_info, default_subject_tools, fetch_live_anydoor_shortcuts, is_newer_version,
-    list_directory, test_directory, verify_sha256, verify_sha3_512, APP_VERSION,
+    decrypt_update_info, default_subject_tools, fetch_live_anydoor_shortcuts, fetch_live_countdown,
+    is_newer_version, list_directory, test_directory, verify_sha256, verify_sha3_512, APP_VERSION,
     DEFAULT_UPDATE_PUBLIC_KEY_PEM,
 };
 use serde::Serialize;
@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
+use tauri::webview::NewWindowResponse;
 use tauri::{AppHandle, Emitter, Manager, WebviewUrl, WebviewWindowBuilder};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_notification::NotificationExt;
@@ -423,6 +424,132 @@ fn open_tool_window(app: &AppHandle, state: &AppState, name: &str, hash_route: &
         .decorations(true)
         .initialization_script(&init)
         .build();
+}
+
+const IN_APP_NAV_PILL_SCRIPT: &str = r#"(function(){
+  if (window.top !== window) return;
+  function mount(){
+    if (document.getElementById("__cwu_nav_pill__")) return;
+    var root = document.body || document.documentElement;
+    if (!root) return;
+    var host = document.createElement("div");
+    host.id = "__cwu_nav_pill__";
+    host.style.cssText = "position:fixed;right:16px;bottom:16px;z-index:2147483647;pointer-events:auto;";
+    var shadow = host.attachShadow ? host.attachShadow({mode:"open"}) : host;
+    var style = document.createElement("style");
+    style.textContent = ".pill{display:inline-flex;align-items:center;gap:2px;padding:4px 6px;border-radius:999px;background:rgba(24,26,32,0.82);border:1px solid rgba(255,255,255,0.16);box-shadow:0 6px 20px rgba(0,0,0,0.32);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);opacity:0.36;transition:opacity .2s ease,transform .2s ease;font-family:-apple-system,BlinkMacSystemFont,'PingFang SC','Microsoft YaHei',sans-serif}.pill:hover,.pill:focus-within{opacity:0.96;transform:translateY(-1px)}.btn{appearance:none;border:none;background:transparent;color:#f3f4f6;width:28px;height:28px;border-radius:50%;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;font-size:14px;line-height:1;padding:0;transition:background .15s ease}.btn:hover{background:rgba(255,255,255,0.16)}.btn:focus-visible{outline:2px solid #64b5f6;outline-offset:1px}.sep{width:1px;height:14px;background:rgba(255,255,255,0.18);margin:0 2px}";
+    var pill = document.createElement("div");
+    pill.className = "pill";
+    pill.setAttribute("role", "toolbar");
+    pill.setAttribute("aria-label", "春戊内置浏览控制");
+    function addBtn(label, title, onClick){
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn";
+      b.textContent = label;
+      b.title = title;
+      b.setAttribute("aria-label", title);
+      b.addEventListener("click", onClick);
+      pill.appendChild(b);
+    }
+    addBtn("←", "后退", function(){ try { history.back(); } catch(_) {} });
+    addBtn("→", "前进", function(){ try { history.forward(); } catch(_) {} });
+    addBtn("↻", "刷新", function(){ try { location.reload(); } catch(_) {} });
+    var sep = document.createElement("span");
+    sep.className = "sep";
+    pill.appendChild(sep);
+    addBtn("✕", "隐藏控制栏", function(){ host.remove(); });
+    shadow.appendChild(style);
+    shadow.appendChild(pill);
+    root.appendChild(host);
+  }
+  if (document.body) { mount(); }
+  else { document.addEventListener("DOMContentLoaded", mount, {once:true}); }
+})();"#;
+
+fn fnv1a_64(input: &str) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    for byte in input.as_bytes() {
+        hash ^= *byte as u64;
+        hash = hash.wrapping_mul(0x0100_0000_01b3);
+    }
+    hash
+}
+
+fn open_in_app_webview(app: &AppHandle, raw_url: &str, title: Option<&str>) {
+    let trimmed = raw_url.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+
+    let url = match tauri::Url::parse(trimmed) {
+        Ok(u) if u.scheme() == "http" || u.scheme() == "https" => u,
+        _ => {
+            let _ = cwu_platform::open_external_url(trimmed);
+            return;
+        }
+    };
+
+    let label = format!("web-{:012x}", fnv1a_64(url.as_str()) & 0xffff_ffff_ffff);
+    if let Some(existing) = app.get_webview_window(&label) {
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return;
+    }
+
+    let (w, h) = match app.primary_monitor().ok().flatten() {
+        Some(m) => {
+            let wa = m.work_area().size;
+            let scale = m.scale_factor();
+            let wa_w = (wa.width as f64 / scale).floor();
+            let wa_h = (wa.height as f64 / scale).floor();
+            (
+                (wa_w * 0.85).floor().clamp(900.0, 1280.0),
+                (wa_h * 0.85).floor().clamp(620.0, 840.0),
+            )
+        }
+        None => (1120.0, 740.0),
+    };
+
+    let win_title = match title.map(str::trim).filter(|s| !s.is_empty()) {
+        Some(t) => format!("{t} - 春戊客户端"),
+        None => "春戊内置浏览 - 春戊客户端".to_string(),
+    };
+
+    let app_nav = app.clone();
+    let label_nav = label.clone();
+    let res = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(url))
+        .title(&win_title)
+        .inner_size(w, h)
+        .min_inner_size(640.0, 420.0)
+        .resizable(true)
+        .decorations(true)
+        .center()
+        .focused(true)
+        .initialization_script(IN_APP_NAV_PILL_SCRIPT)
+        .on_new_window(move |target_url, _features| {
+            if target_url.scheme() == "http" || target_url.scheme() == "https" {
+                if let Some(win) = app_nav.get_webview_window(&label_nav) {
+                    let _ = win.navigate(target_url);
+                }
+            } else {
+                let _ = cwu_platform::open_external_url(target_url.as_str());
+            }
+            NewWindowResponse::Deny
+        })
+        .on_document_title_changed(|win, new_title| {
+            let t = new_title.trim();
+            if !t.is_empty() {
+                let _ = win.set_title(&format!("{t} - 春戊客户端"));
+            }
+        })
+        .build();
+
+    if let Err(e) = res {
+        tracing::warn!("failed to open in-app webview for {trimmed}: {e}");
+        let _ = cwu_platform::open_external_url(trimmed);
+    }
 }
 
 #[tauri::command]
@@ -1087,6 +1214,34 @@ pub async fn ipc_send(
                 "anydoor.subjects.get.reply",
                 vec![json!({ "ok": true, "items": items })],
             );
+        }
+        "anydoor.countdown.get" => {
+            let anydoor_base = st
+                .config
+                .lock()
+                .unwrap()
+                .get()
+                .effective_anydoor_base_url();
+            let app_bg = app.clone();
+            tokio::spawn(async move {
+                let (live, data) = fetch_live_countdown(&anydoor_base).await;
+                emit_ipc(
+                    &app_bg,
+                    "anydoor.countdown.get.reply",
+                    vec![json!({ "ok": true, "live": live, "data": data })],
+                );
+            });
+        }
+        "webview.open" => {
+            let (url, title) = if let Some(s) = arg0.as_str() {
+                (s, None)
+            } else {
+                (
+                    arg0.get("url").and_then(|v| v.as_str()).unwrap_or(""),
+                    arg0.get("title").and_then(|v| v.as_str()),
+                )
+            };
+            open_in_app_webview(&app, url, title);
         }
 
         // ─── 更新弹窗确认 ─────────────────────────────────────────

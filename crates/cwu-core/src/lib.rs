@@ -16,8 +16,9 @@ pub const DEFAULT_ANYDOOR_BASE_URL: &str = "http://10.181.201.182:3008";
 pub const DEFAULT_AUTO_LOGOUT_TIME: &str = "14d";
 
 pub use anydoor::{
-    default_anydoor_shortcuts, default_subject_tools, fetch_live_anydoor_shortcuts,
-    map_anydoor_icon, resolve_anydoor_url, AnydoorNavReply, AnydoorShortcut, SubjectTool,
+    default_anydoor_shortcuts, default_countdown, default_subject_tools,
+    fetch_live_anydoor_shortcuts, fetch_live_countdown, map_anydoor_icon, resolve_anydoor_url,
+    AnydoorNavReply, AnydoorShortcut, CountdownInfo, SubjectTool,
 };
 pub use api::{ApiClient, ArticleItem, RandomToolInfo, SessionInfo, UpdateManifest};
 pub use campus::{CampusClient, CaptchaResponse, LoginOutcome, MailAttachment, MailItem};
