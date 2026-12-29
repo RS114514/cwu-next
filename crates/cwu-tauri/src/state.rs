@@ -19,6 +19,7 @@ pub struct AppState {
     pub update_busy: AtomicBool,
     pub is_quiting: AtomicBool,
     pub last_mail_saved_path: Mutex<Option<PathBuf>>,
+    pub embedded_browser_url: Mutex<Option<String>>,
     pub mail_cancel: Mutex<Option<CancellationToken>>,
     pub extract_cancel: Mutex<Option<CancellationToken>>,
     pub update_confirm_tx: Mutex<Option<oneshot::Sender<bool>>>,

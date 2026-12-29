@@ -9,7 +9,16 @@ pub mod proxy;
 pub mod updater;
 pub mod ws;
 
-pub const APP_VERSION: &str = "3.0.0";
+/// Base semver version (kept in sync with Cargo.toml).
+pub const APP_VERSION: &str = "3.0.0-beta.3";
+
+/// Returns the version string to display in UI (CI sets `CWU_DISPLAY_VERSION` from the git tag).
+pub fn display_version() -> &'static str {
+    match option_env!("CWU_DISPLAY_VERSION") {
+        Some(v) if !v.is_empty() => v,
+        _ => APP_VERSION,
+    }
+}
 pub const DEFAULT_ENDPOINT: &str = "10.181.201.165:1908/";
 pub const DEFAULT_API_URL: &str = "http://10.181.201.165:1908/";
 pub const DEFAULT_LOGIN_BASE_URL: &str = "http://10.181.200.3";

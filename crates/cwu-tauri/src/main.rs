@@ -78,6 +78,7 @@ fn main() {
         update_busy: AtomicBool::new(false),
         is_quiting: AtomicBool::new(false),
         last_mail_saved_path: Mutex::new(None),
+        embedded_browser_url: Mutex::new(None),
         mail_cancel: Mutex::new(None),
         extract_cancel: Mutex::new(None),
         update_confirm_tx: Mutex::new(None),
@@ -100,11 +101,17 @@ fn main() {
         .invoke_handler(tauri::generate_handler![ipc::ipc_send])
         .on_window_event(move |window, event| {
             if window.label() == "main" {
-                if let WindowEvent::CloseRequested { api, .. } = event {
-                    if !state_for_events.is_quiting.load(Ordering::SeqCst) {
-                        api.prevent_close();
-                        hide_main_window(window.app_handle());
+                match event {
+                    WindowEvent::CloseRequested { api, .. } => {
+                        if !state_for_events.is_quiting.load(Ordering::SeqCst) {
+                            api.prevent_close();
+                            hide_main_window(window.app_handle());
+                        }
                     }
+                    WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. } => {
+                        ipc::sync_embedded_browser_bounds(window.app_handle());
+                    }
+                    _ => {}
                 }
             }
         })
@@ -153,11 +160,11 @@ fn main() {
                     .decorations(true)
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
-                    .traffic_light_position(tauri::LogicalPosition::new(14.0, 20.0))
+                    .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0))
                     .effects(
                         EffectsBuilder::new()
                             .effects([Effect::LiquidGlassRegular, Effect::Sidebar])
-                            .state(EffectState::FollowsWindowActiveState)
+                            .state(EffectState::Active)
                             .build(),
                     );
             }

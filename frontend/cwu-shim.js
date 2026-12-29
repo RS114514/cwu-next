@@ -6,6 +6,7 @@
   window.loginBaseURL = bootstrap.loginBaseURL || "http://10.181.200.3";
   window.anydoorProxyUrl = bootstrap.anydoorProxyUrl || "";
   window.anydoorBaseUrl = bootstrap.anydoorBaseUrl || "http://10.181.201.182:3008";
+  window.cwuAppVersion = bootstrap.appVersion || "3.0.0-beta.3";
 
   // Detect platform (allow ?platform=macos|windows|linux override for browser preview)
   let detectedPlatform = bootstrap.platform || "";
@@ -180,6 +181,75 @@
   attachTauriListener();
   document.addEventListener("DOMContentLoaded", attachTauriListener);
 
+  // ─── Follow-System Dark Mode Manager ───
+  const darkMQ =
+    typeof window.matchMedia === "function"
+      ? window.matchMedia("(prefers-color-scheme: dark)")
+      : null;
+
+  function isFollowingSystem() {
+    const raw = window.localStorage.darkFollowSystem;
+    if (raw === "true") return true;
+    if (raw === "false") return false;
+    // Fresh install (no manual dark choice saved yet): follow system appearance by default
+    return window.localStorage.dark === undefined;
+  }
+
+  function findRootVue() {
+    const appEl = document.querySelector(".v-application") || document.getElementById("app");
+    if (appEl && appEl.__vue__) return appEl.__vue__;
+    return null;
+  }
+
+  function applyDarkMode(isDark, vm) {
+    const dark = !!isDark;
+    window.localStorage.dark = String(dark);
+    const targetVm = vm || findRootVue();
+    if (targetVm && targetVm.$vuetify && targetVm.$vuetify.theme) {
+      targetVm.$vuetify.theme.dark = dark;
+    }
+    if (window.ipcRenderer) {
+      window.ipcRenderer.send("dark.toggle", dark);
+    }
+  }
+
+  // Pre-seed localStorage.dark before Vue mounts so there is zero theme flash
+  if (darkMQ && isFollowingSystem()) {
+    window.localStorage.darkFollowSystem = "true";
+    window.localStorage.dark = String(!!darkMQ.matches);
+  }
+
+  window.cwuTheme = {
+    isFollowingSystem: isFollowingSystem,
+    getSystemDark: function () {
+      return !!(darkMQ && darkMQ.matches);
+    },
+    setFollowSystem: function (enabled, vm) {
+      const on = !!enabled;
+      window.localStorage.darkFollowSystem = String(on);
+      if (on && darkMQ) {
+        applyDarkMode(darkMQ.matches, vm);
+      }
+    },
+    setManualDark: function (isDark, vm) {
+      window.localStorage.darkFollowSystem = "false";
+      applyDarkMode(isDark, vm);
+    },
+  };
+
+  function onSystemSchemeChange(ev) {
+    if (!isFollowingSystem()) return;
+    applyDarkMode(!!(ev && ev.matches));
+  }
+
+  if (darkMQ) {
+    if (typeof darkMQ.addEventListener === "function") {
+      darkMQ.addEventListener("change", onSystemSchemeChange);
+    } else if (typeof darkMQ.addListener === "function") {
+      darkMQ.addListener(onSystemSchemeChange);
+    }
+  }
+
   // WebKit/Safari backdrop-filter compatibility fallback
   try {
     const styleEl = document.createElement("style");
@@ -196,7 +266,7 @@
       return false;
     }
     return !!target.closest(
-      'button, a, input, select, textarea, .window-control-btn, .cwu-max-btn, [role="button"], [data-no-drag]'
+      'button, a, input, select, textarea, .window-control-btn, .cwu-max-btn, .cwu-nav-back-btn, .cwu-nav-icon-btn, [role="button"], [data-no-drag]'
     );
   }
 
@@ -208,7 +278,6 @@
     if (target.closest(".v-system-bar") || target.closest("[data-tauri-drag-region]")) {
       return true;
     }
-    // Fallback for any custom element that still preserves inline/computed -webkit-app-region
     let el = target;
     while (el && el !== document && el.nodeType === 1) {
       const style = el.style;
@@ -276,6 +345,73 @@
     false
   );
 
+  // ─── Single-Window Embedded Browser Global Back Toolbar ───
+  let browserState = { open: false, url: "", title: "" };
+
+  function renderBrowserBar() {
+    const bar = document.querySelector(".v-system-bar");
+    if (!bar) return;
+    bar.classList.toggle("cwu-browser-active", !!browserState.open);
+    let overlay = bar.querySelector(".cwu-browser-bar");
+    if (!browserState.open) {
+      if (overlay) overlay.remove();
+      return;
+    }
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.className = "cwu-browser-bar";
+      overlay.innerHTML =
+        '<button type="button" class="cwu-nav-back-btn" title="返回春戊客户端" aria-label="返回春戊客户端">' +
+        '<i class="v-icon notranslate mdi mdi-arrow-left" aria-hidden="true"></i>' +
+        "<span>返回</span></button>" +
+        '<button type="button" class="cwu-nav-icon-btn" data-act="back" title="网页后退" aria-label="网页后退">' +
+        '<i class="v-icon notranslate mdi mdi-chevron-left" aria-hidden="true"></i></button>' +
+        '<span class="cwu-nav-title"></span>' +
+        '<button type="button" class="cwu-nav-icon-btn" data-act="reload" title="刷新网页" aria-label="刷新网页">' +
+        '<i class="v-icon notranslate mdi mdi-refresh" aria-hidden="true"></i></button>' +
+        '<button type="button" class="cwu-nav-icon-btn" data-act="ext" title="在外部浏览器打开" aria-label="在外部浏览器打开">' +
+        '<i class="v-icon notranslate mdi mdi-open-in-new" aria-hidden="true"></i></button>';
+      overlay.querySelector(".cwu-nav-back-btn").addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        window.ipcRenderer.send("browser.close");
+      });
+      overlay.querySelector('[data-act="back"]').addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        window.ipcRenderer.send("browser.back");
+      });
+      overlay.querySelector('[data-act="reload"]').addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        window.ipcRenderer.send("browser.reload");
+      });
+      overlay.querySelector('[data-act="ext"]').addEventListener("click", function (ev) {
+        ev.stopPropagation();
+        window.ipcRenderer.send("browser.openExternal");
+      });
+      // Insert before right-side window controls (on Windows/Linux) so - [] x stay visible
+      const rightControls = bar.querySelector(".window-control-btn");
+      if (rightControls && rightControls.parentElement && rightControls.parentElement.parentElement === bar) {
+        bar.insertBefore(overlay, rightControls.parentElement);
+      } else {
+        bar.appendChild(overlay);
+      }
+    }
+    const titleEl = overlay.querySelector(".cwu-nav-title");
+    if (titleEl) {
+      titleEl.textContent = browserState.title || browserState.url || "网页浏览";
+      titleEl.title = browserState.url || "";
+    }
+  }
+
+  window.ipcRenderer.on("browser.state", function (_evt, payload) {
+    if (!payload || typeof payload !== "object") return;
+    browserState = {
+      open: !!payload.open,
+      url: String(payload.url || ""),
+      title: String(payload.title || ""),
+    };
+    renderBrowserBar();
+  });
+
   // Inject Maximize / Restore button on Windows & Linux right before the close button
   function mountMaximizeButton() {
     if (window.cwuPlatform === "macos") return;
@@ -337,15 +473,18 @@
   }
 
   function observeForSystemBar() {
-    if (window.cwuPlatform === "macos") return;
     mountMaximizeButton();
+    renderBrowserBar();
     if (typeof MutationObserver !== "function") return;
     const obs = new MutationObserver(function () {
-      if (document.querySelector(".v-system-bar .cwu-max-btn")) {
-        obs.disconnect();
-        return;
+      const hasBar = !!document.querySelector(".v-system-bar");
+      if (hasBar) {
+        if (window.cwuPlatform !== "macos") mountMaximizeButton();
+        if (browserState.open) renderBrowserBar();
+        if (window.cwuPlatform === "macos" || document.querySelector(".v-system-bar .cwu-max-btn")) {
+          obs.disconnect();
+        }
       }
-      mountMaximizeButton();
     });
     const root = document.body || document.documentElement;
     if (root) {

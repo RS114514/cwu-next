@@ -200,6 +200,9 @@ bwIDAQAB
     fn compares_semver_versions() {
         assert!(is_newer_version("3.0.1", "3.0.0"));
         assert!(is_newer_version("v3.1.0", "3.0.9"));
+        assert!(is_newer_version("3.0.0-beta.3", "3.0.0-beta.2"));
+        assert!(is_newer_version("3.0.0", "3.0.0-beta.3"));
+        assert!(!is_newer_version("3.0.0-beta.2", "3.0.0-beta.3"));
         assert!(!is_newer_version("3.0.0", "3.0.0"));
         assert!(!is_newer_version("2.13.1", "3.0.0"));
     }
