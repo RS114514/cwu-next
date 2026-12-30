@@ -158,7 +158,7 @@ fn main() {
                     .decorations(true)
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
-                    .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0))
+                    .traffic_light_position(tauri::LogicalPosition::new(16.0, 27.5))
                     .shadow(true);
             }
             #[cfg(target_os = "windows")]

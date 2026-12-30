@@ -411,14 +411,20 @@
     };
     renderBrowserBar();
     if (wasOpen && !nextOpen) {
-      const frames = document.querySelectorAll("iframe.ad-frame, iframe.subj-frame");
-      for (let i = 0; i < frames.length; i++) {
-        try {
-          if (frames[i].contentWindow) {
-            frames[i].contentWindow.postMessage({ type: "cwu:browser-closed" }, "*");
-          }
-        } catch (_) {}
-      }
+      const notifyClosed = function () {
+        const frames = document.querySelectorAll("iframe.ad-frame, iframe.subj-frame");
+        for (let i = 0; i < frames.length; i++) {
+          try {
+            if (frames[i].contentWindow) {
+              frames[i].contentWindow.postMessage({ type: "cwu:browser-closed" }, "*");
+            }
+          } catch (_) {}
+        }
+      };
+      // Wait for native child WebView to finish detaching so the return transition isn't hidden behind it
+      setTimeout(function () {
+        requestAnimationFrame(notifyClosed);
+      }, 45);
     }
   });
 

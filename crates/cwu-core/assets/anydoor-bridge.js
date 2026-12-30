@@ -175,8 +175,8 @@
 
     setTimeout(function () {
       if (typeof onReady === "function") onReady();
-      setTimeout(cleanupWin8Splash, 380);
-    }, 250);
+      setTimeout(cleanupWin8Splash, 550);
+    }, 480);
   }
 
   function computeColumnSlideDelays(items, stepMs, maxMs) {
@@ -207,7 +207,7 @@
       }
     }
     if (fresh.length) {
-      computeColumnSlideDelays(fresh, 28, 190);
+      computeColumnSlideDelays(fresh, 55, 320);
       for (var j = 0; j < fresh.length; j++) {
         fresh[j].classList.add("cwu-win8-in");
       }
@@ -215,13 +215,13 @@
     var cd = document.querySelector(".cd-card");
     if (cd && !animatedTiles.has(cd)) {
       animatedTiles.add(cd);
-      cd.style.setProperty("--cwu-card-delay", "140ms");
+      cd.style.setProperty("--cwu-card-delay", "220ms");
       cd.classList.add("cwu-win8-in");
     }
     var wc = document.querySelector(".w-card");
     if (wc && !animatedTiles.has(wc)) {
       animatedTiles.add(wc);
-      wc.style.setProperty("--cwu-card-delay", "190ms");
+      wc.style.setProperty("--cwu-card-delay", "290ms");
       wc.classList.add("cwu-win8-in");
     }
   }
@@ -231,14 +231,22 @@
     if (reducedMotion) return;
     if (document.body && document.body.classList.contains("admin")) return;
     var items = Array.prototype.slice.call(document.querySelectorAll("#navGrid .nav-item, .nav-item"));
-    if (!items.length) return;
+    var cards = Array.prototype.slice.call(document.querySelectorAll(".cd-card, .w-card"));
+    if (!items.length && !cards.length) return;
     for (var i = 0; i < items.length; i++) {
       items[i].classList.remove("cwu-tile-picked", "cwu-win8-in", "cwu-win8-return");
     }
-    computeColumnSlideDelays(items, 22, 150);
+    for (var c = 0; c < cards.length; c++) {
+      cards[c].classList.remove("cwu-win8-in", "cwu-win8-return");
+    }
+    computeColumnSlideDelays(items, 50, 290);
     void document.body.offsetWidth;
     for (var j = 0; j < items.length; j++) {
       items[j].classList.add("cwu-win8-return");
+    }
+    for (var k = 0; k < cards.length; k++) {
+      cards[k].style.setProperty("--cwu-card-delay", (200 + k * 70) + "ms");
+      cards[k].classList.add("cwu-win8-return");
     }
   }
 
