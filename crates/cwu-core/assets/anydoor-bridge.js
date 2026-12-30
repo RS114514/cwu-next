@@ -84,6 +84,24 @@
       e.preventDefault();
       e.stopPropagation();
       var body = document.body;
+      var clickedRect = a.getBoundingClientRect();
+      var cx0 = clickedRect.left + clickedRect.width / 2;
+      var cy0 = clickedRect.top + clickedRect.height / 2;
+      var allItems = document.querySelectorAll(".nav-item");
+      for (var k = 0; k < allItems.length; k++) {
+        var it = allItems[k];
+        if (it === a) {
+          it.style.setProperty("--cwu-exit-delay", "0ms");
+          continue;
+        }
+        var ir = it.getBoundingClientRect();
+        var dx = ir.left + ir.width / 2 - cx0;
+        var dy = ir.top + ir.height / 2 - cy0;
+        var d = Math.hypot(dx, dy);
+        // Subtle outward wave from clicked tile (capped at 90ms so launch feels instant)
+        var exitDelay = Math.min(90, Math.round(d * 0.1));
+        it.style.setProperty("--cwu-exit-delay", exitDelay + "ms");
+      }
       if (body) {
         body.classList.add("cwu-win8-launching");
         a.classList.add("cwu-tile-picked");
@@ -93,8 +111,8 @@
         setTimeout(function () {
           if (body) body.classList.remove("cwu-win8-launching");
           a.classList.remove("cwu-tile-picked");
-        }, 260);
-      }, 95);
+        }, 420);
+      }, 175);
       return;
     }
     if (dispatchLink(resolved, label, ext)) {
@@ -106,7 +124,7 @@
   document.addEventListener("click", function (e) { onAnchorEvent(e, false); }, true);
   document.addEventListener("auxclick", function (e) { onAnchorEvent(e, true); }, true);
 
-  // ─── Windows 8 Metro Tile Entrance Stagger & 3D Press Tilt ───
+  // ─── Windows 8 / Phone Turnstile Wave Stagger, 3D Slab Tilt & Return Replay ───
   var reducedMotion = false;
   try {
     reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
@@ -114,29 +132,71 @@
 
   var animatedTiles = new WeakSet();
 
+  function computeDiagonalWaveDelays(items, stepMs, maxMs) {
+    if (!items || !items.length) return;
+    var minX = Infinity;
+    var minY = Infinity;
+    var rects = [];
+    for (var i = 0; i < items.length; i++) {
+      var r = items[i].getBoundingClientRect();
+      rects.push(r);
+      if (r.left < minX) minX = r.left;
+      if (r.top < minY) minY = r.top;
+    }
+    for (var j = 0; j < items.length; j++) {
+      var rc = rects[j];
+      var col = Math.max(0, (rc.left - minX) / 110);
+      var row = Math.max(0, (rc.top - minY) / 110);
+      var delay = Math.min(maxMs, Math.round((row * 1.15 + col * 0.9) * stepMs));
+      items[j].style.setProperty("--cwu-wave-delay", delay + "ms");
+    }
+  }
+
   function markWin8Entrance() {
     if (reducedMotion) return;
     if (document.body && document.body.classList.contains("admin")) return;
-    var items = document.querySelectorAll("#navGrid .nav-item, .nav-item");
-    var idx = 0;
-    for (var i = 0; i < items.length; i++) {
-      var el = items[i];
-      if (animatedTiles.has(el)) continue;
-      animatedTiles.add(el);
-      el.style.setProperty("--cwu-tile-i", String(idx++));
-      el.classList.add("cwu-win8-in");
+    var rawItems = document.querySelectorAll("#navGrid .nav-item, .nav-item");
+    var fresh = [];
+    for (var i = 0; i < rawItems.length; i++) {
+      if (!animatedTiles.has(rawItems[i])) {
+        animatedTiles.add(rawItems[i]);
+        fresh.push(rawItems[i]);
+      }
+    }
+    if (fresh.length) {
+      computeDiagonalWaveDelays(fresh, 32, 260);
+      for (var j = 0; j < fresh.length; j++) {
+        fresh[j].classList.add("cwu-win8-in");
+      }
     }
     var cd = document.querySelector(".cd-card");
     if (cd && !animatedTiles.has(cd)) {
       animatedTiles.add(cd);
-      cd.style.setProperty("--cwu-card-delay", "190ms");
+      cd.style.setProperty("--cwu-card-delay", "220ms");
       cd.classList.add("cwu-win8-in");
     }
     var wc = document.querySelector(".w-card");
     if (wc && !animatedTiles.has(wc)) {
       animatedTiles.add(wc);
-      wc.style.setProperty("--cwu-card-delay", "250ms");
+      wc.style.setProperty("--cwu-card-delay", "280ms");
       wc.classList.add("cwu-win8-in");
+    }
+  }
+
+  function replayTurnstileReturn() {
+    if (reducedMotion) return;
+    if (document.body && document.body.classList.contains("admin")) return;
+    if (document.body) document.body.classList.remove("cwu-win8-launching");
+    var items = Array.prototype.slice.call(document.querySelectorAll("#navGrid .nav-item, .nav-item"));
+    if (!items.length) return;
+    for (var i = 0; i < items.length; i++) {
+      items[i].classList.remove("cwu-tile-picked", "cwu-win8-in", "cwu-win8-return");
+    }
+    computeDiagonalWaveDelays(items, 26, 210);
+    // Force single reflow so Turnstile return keyframes replay crisply
+    void document.body.offsetWidth;
+    for (var j = 0; j < items.length; j++) {
+      items[j].classList.add("cwu-win8-return");
     }
   }
 
@@ -150,14 +210,17 @@
         obs.observe(grid, { childList: true, subtree: true });
       }
     }
-    // Reset launch transition cleanly when returning to page (bfcache)
-    window.addEventListener("pageshow", function () {
-      if (document.body) document.body.classList.remove("cwu-win8-launching");
-      var picked = document.querySelectorAll(".cwu-tile-picked");
-      for (var i = 0; i < picked.length; i++) picked[i].classList.remove("cwu-tile-picked");
+    // Replay silky Turnstile return wave when returning via browser history/bfcache
+    window.addEventListener("pageshow", function (ev) {
+      if (ev && ev.persisted) replayTurnstileReturn();
+      else {
+        if (document.body) document.body.classList.remove("cwu-win8-launching");
+        var picked = document.querySelectorAll(".cwu-tile-picked");
+        for (var i = 0; i < picked.length; i++) picked[i].classList.remove("cwu-tile-picked");
+      }
     });
 
-    // Live 3D corner/edge tilt on pointer press
+    // Live 3D hinged slab tilt physics on pointer press
     var activeTile = null;
     function applyTilt(item, clientX, clientY) {
       var r = item.getBoundingClientRect();
@@ -168,12 +231,12 @@
       ny = Math.max(-1, Math.min(1, ny));
       var dist = Math.hypot(nx, ny);
       var transform;
-      if (dist < 0.34) {
-        transform = "perspective(600px) scale(0.95)";
+      if (dist < 0.32) {
+        transform = "perspective(520px) translate3d(0, 0, -14px) scale(0.95)";
       } else {
-        var rx = (-ny * 8.5).toFixed(2);
-        var ry = (nx * 8.5).toFixed(2);
-        transform = "perspective(600px) rotateX(" + rx + "deg) rotateY(" + ry + "deg) scale(0.97)";
+        var rx = (-ny * 12.5).toFixed(2);
+        var ry = (nx * 12.5).toFixed(2);
+        transform = "perspective(520px) rotateX(" + rx + "deg) rotateY(" + ry + "deg) translate3d(0, 0, -8px) scale(0.97)";
       }
       item.style.setProperty("--cwu-tilt", transform);
     }
@@ -355,6 +418,8 @@
     if (!d || typeof d !== "object") return;
     if (d.type === "cwu:theme" && typeof d.dark === "boolean") {
       applyTheme(d.dark);
+    } else if (d.type === "cwu:browser-closed") {
+      replayTurnstileReturn();
     }
   });
 

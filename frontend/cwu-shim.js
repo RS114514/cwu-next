@@ -402,12 +402,24 @@
 
   window.ipcRenderer.on("browser.state", function (_evt, payload) {
     if (!payload || typeof payload !== "object") return;
+    const wasOpen = !!browserState.open;
+    const nextOpen = !!payload.open;
     browserState = {
-      open: !!payload.open,
+      open: nextOpen,
       url: String(payload.url || ""),
       title: String(payload.title || ""),
     };
     renderBrowserBar();
+    if (wasOpen && !nextOpen) {
+      const frames = document.querySelectorAll("iframe.ad-frame, iframe.subj-frame");
+      for (let i = 0; i < frames.length; i++) {
+        try {
+          if (frames[i].contentWindow) {
+            frames[i].contentWindow.postMessage({ type: "cwu:browser-closed" }, "*");
+          }
+        } catch (_) {}
+      }
+    }
   });
 
   // Inject Maximize / Restore button on Windows & Linux right before the close button

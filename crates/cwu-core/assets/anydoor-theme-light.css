@@ -172,100 +172,171 @@ html.cwu-light #toast {
   border-color: #334155;
 }
 
-/* ─── Windows 8 Metro / Modern UI Tile Transitions ─── */
-@keyframes cwuWin8FlyIn {
+/* ─── Windows 8 / Phone Metro Turnstile 3D Flip Transitions ─── */
+/* Non-linear exponential deceleration curve (fast initial snap, ultra-silky settle) */
+:root {
+  --cwu-win8-ease: cubic-bezier(0.05, 0.88, 0.14, 1);
+  --cwu-win8-exit-ease: cubic-bezier(0.55, 0, 0.9, 0.25);
+  --cwu-win8-spring: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Give the whole tile grid real 3D perspective depth */
+#navGrid {
+  perspective: 1150px;
+  perspective-origin: 18% 40%;
+}
+
+/* Signature Windows 8 Turnstile Fly-In: hinges around left edge like a revolving door */
+@keyframes cwuTurnstileIn {
   0% {
     opacity: 0;
-    transform: perspective(700px) translate3d(34px, 0, 0) rotateY(-6deg) scale(0.96);
+    transform: perspective(1050px) translate3d(-18px, 6px, -70px) rotateY(-64deg);
+  }
+  42% {
+    opacity: 1;
   }
   100% {
     opacity: 1;
-    transform: perspective(700px) translate3d(0, 0, 0) rotateY(0deg) scale(1);
+    transform: perspective(1050px) translate3d(0, 0, 0) rotateY(0deg);
+  }
+}
+
+/* Subtle Turnstile return-from-app sweep (slightly gentler angle when coming back) */
+@keyframes cwuTurnstileReturn {
+  0% {
+    opacity: 0.08;
+    transform: perspective(1050px) translate3d(-14px, 0, -56px) rotateY(-48deg);
+  }
+  38% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(1050px) translate3d(0, 0, 0) rotateY(0deg);
   }
 }
 
 @keyframes cwuWin8CardIn {
   0% {
     opacity: 0;
-    transform: translate3d(24px, 0, 0);
+    transform: perspective(1000px) translate3d(-12px, 10px, -40px) rotateY(-24deg);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0);
+    transform: perspective(1000px) translate3d(0, 0, 0) rotateY(0deg);
   }
 }
 
+/* Diagonal wave fly-in using real row/col distance computed in JS */
 .nav-item.cwu-win8-in {
-  animation: cwuWin8FlyIn 0.44s cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
-  animation-delay: calc(min(var(--cwu-tile-i, 0), 14) * 28ms);
+  transform-origin: 0% 50%;
+  animation: cwuTurnstileIn 0.62s var(--cwu-win8-ease) backwards;
+  animation-delay: var(--cwu-wave-delay, 0ms);
+}
+
+.nav-item.cwu-win8-return {
+  transform-origin: 0% 50%;
+  animation: cwuTurnstileReturn 0.52s var(--cwu-win8-ease) backwards;
+  animation-delay: var(--cwu-wave-delay, 0ms);
 }
 
 .cd-card.cwu-win8-in,
 .w-card.cwu-win8-in {
-  animation: cwuWin8CardIn 0.46s cubic-bezier(0.1, 0.9, 0.2, 1) backwards;
-  animation-delay: var(--cwu-card-delay, 180ms);
+  transform-origin: 0% 50%;
+  animation: cwuWin8CardIn 0.58s var(--cwu-win8-ease) backwards;
+  animation-delay: var(--cwu-card-delay, 220ms);
 }
 
 body:not(.admin) .nav-item {
+  transform-origin: 0% 50%;
   transform-style: preserve-3d;
+  backface-visibility: hidden;
   will-change: transform, opacity;
-  transition: transform 0.22s cubic-bezier(0.1, 0.9, 0.2, 1), opacity 0.22s ease;
+  transition:
+    transform 0.34s var(--cwu-win8-spring),
+    opacity 0.24s ease;
 }
 
 body:not(.admin) .nav-tile {
   position: relative;
   overflow: hidden;
   transform-origin: center center;
+  backface-visibility: hidden;
   transition:
-    transform 0.18s cubic-bezier(0.1, 0.9, 0.2, 1),
-    box-shadow 0.18s cubic-bezier(0.1, 0.9, 0.2, 1),
-    filter 0.18s ease !important;
+    transform 0.28s var(--cwu-win8-spring),
+    box-shadow 0.28s var(--cwu-win8-spring),
+    filter 0.22s ease !important;
 }
 
-/* Signature Windows 8 crisp inner hover frame + soft top sheen */
+/* Crisp Windows 8 luminous inner rim + sweeping diagonal glass sheen */
 body:not(.admin) .nav-tile::before {
   content: "";
   position: absolute;
   inset: 0;
   pointer-events: none;
   border: 2px solid transparent;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, transparent 48%);
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0) 20%,
+    rgba(255, 255, 255, 0.22) 48%,
+    rgba(255, 255, 255, 0) 72%
+  );
+  background-size: 240% 240%;
+  background-position: 100% 0%;
   opacity: 0;
-  transition: opacity 0.16s ease, border-color 0.16s ease;
+  transition:
+    opacity 0.22s ease,
+    border-color 0.2s ease,
+    background-position 0.52s var(--cwu-win8-ease);
 }
 
 body:not(.admin) .nav-item:hover .nav-tile::before,
 body:not(.admin) .nav-item:focus-visible .nav-tile::before {
   opacity: 1;
-  border-color: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.44);
+  background-position: 0% 100%;
 }
 
 html.cwu-light body:not(.admin) .nav-item:hover .nav-tile::before,
 html.cwu-light body:not(.admin) .nav-item:focus-visible .nav-tile::before {
-  border-color: rgba(255, 255, 255, 0.72);
+  border-color: rgba(255, 255, 255, 0.78);
 }
 
-/* Active pointer-down 3D tilt (overrides hover lift cleanly) */
+/* Tactile 3D hinged slab tilt when pressed (deep non-linear feel) */
 body:not(.admin) .nav-item.cwu-tilting .nav-tile {
-  transform: var(--cwu-tilt, perspective(600px) scale(0.96)) !important;
-  transition: transform 0.08s ease-out, box-shadow 0.08s ease-out !important;
-  filter: brightness(0.96);
+  transform: var(--cwu-tilt, perspective(540px) scale(0.955)) !important;
+  transition: transform 0.1s cubic-bezier(0.2, 0.9, 0.25, 1), filter 0.1s ease !important;
+  filter: brightness(0.95);
 }
 
-/* Brief Win8 turnstile click-out transition */
+/* Iconic Windows 8 / Phone Turnstile Exit:
+   sibling tiles swing out cleanly around their left hinges, picked tile lingers & flips last */
 body.cwu-win8-launching:not(.admin) .nav-item:not(.cwu-tile-picked) {
-  opacity: 0.45;
-  transform: perspective(800px) translate3d(-12px, 0, 0) rotateY(-4deg) scale(0.985);
+  opacity: 0;
+  transform: perspective(1050px) translate3d(-22px, 0, -90px) rotateY(58deg);
+  transition:
+    transform 0.34s var(--cwu-win8-exit-ease),
+    opacity 0.24s ease;
+  transition-delay: var(--cwu-exit-delay, 0ms);
+}
+
+body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked {
+  z-index: 10;
+  opacity: 0;
+  transform: perspective(1050px) translate3d(-10px, 0, -50px) rotateY(52deg) scale(0.96);
+  transition:
+    transform 0.32s var(--cwu-win8-exit-ease) 0.055s,
+    opacity 0.22s ease 0.11s;
 }
 
 body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked .nav-tile {
-  transform: perspective(600px) scale(0.95) !important;
-  filter: brightness(1.06);
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.65), 0 12px 26px rgba(0, 0, 0, 0.25) !important;
+  filter: brightness(1.08);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.72), 0 14px 30px rgba(0, 0, 0, 0.28) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .nav-item.cwu-win8-in,
+  .nav-item.cwu-win8-return,
   .cd-card.cwu-win8-in,
   .w-card.cwu-win8-in {
     animation: none !important;
@@ -277,6 +348,7 @@ body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked .nav-tile {
   }
   body:not(.admin) .nav-item.cwu-tilting .nav-tile,
   body.cwu-win8-launching:not(.admin) .nav-item:not(.cwu-tile-picked),
+  body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked,
   body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked .nav-tile {
     transform: none !important;
     opacity: 1 !important;
