@@ -3,6 +3,8 @@
   --cwu-bar-h: 32px;
   --cwu-ease: cubic-bezier(0.4, 0, 0.2, 1);
   --cwu-dur: 0.18s;
+  --cwu-divider-light: rgba(15, 23, 42, 0.08);
+  --cwu-divider-dark: rgba(255, 255, 255, 0.08);
 }
 
 html.cwu-platform-macos {
@@ -16,10 +18,15 @@ html.cwu-platform-windows {
   --cwu-bar-h: 32px;
 }
 
+/* Lock outer viewport so scrollbars NEVER push/notch the top titlebar or window corners */
 html,
 body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden !important;
   background: transparent;
-  overflow-x: hidden;
 }
 
 html,
@@ -32,29 +39,35 @@ body,
   text-rendering: optimizeLegibility;
 }
 
-/* ─── Base Content Background (always solid & crisp, zero muddy grey side strips) ─── */
+.v-application {
+  height: 100vh !important;
+  overflow: hidden !important;
+}
+
+.v-application--wrap {
+  height: 100vh !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+}
+
+/* ─── Base Content Background ─── */
 .theme--light.v-application {
-  background:
-    radial-gradient(640px 460px at 6% 4%, rgba(111, 191, 143, 0.16), transparent 68%),
-    radial-gradient(580px 460px at 94% 96%, rgba(233, 180, 85, 0.14), transparent 68%),
-    #f5f7fb !important;
+  background: #f5f7fb !important;
 }
 
 .theme--dark.v-application {
-  background:
-    radial-gradient(640px 460px at 6% 4%, rgba(111, 191, 143, 0.12), transparent 68%),
-    radial-gradient(580px 460px at 94% 96%, rgba(233, 180, 85, 0.10), transparent 68%),
-    #15171c !important;
+  background: #15171c !important;
 }
 
-/* Only let OS native window material bleed behind sidebar/titlebar;
-   keep the entire main content panel crisp & full-width (no grey sidebars around .container) */
+/* Only Windows 11 Mica lets the native OS backdrop shine through */
 html.cwu-native-glass .theme--light.v-application,
 html.cwu-native-glass .theme--dark.v-application {
   background: transparent !important;
 }
 
 .v-main {
+  height: 100vh !important;
+  overflow: hidden !important;
   background: transparent !important;
   transition-property: padding-left !important;
   transition-duration: var(--cwu-dur) !important;
@@ -62,64 +75,93 @@ html.cwu-native-glass .theme--dark.v-application {
 }
 
 .v-main__wrap {
-  min-height: 100%;
+  height: 100% !important;
+  min-height: 0 !important;
+  overflow-y: auto;
+  overflow-x: hidden;
   background:
-    radial-gradient(640px 460px at 6% 4%, rgba(111, 191, 143, 0.16), transparent 68%),
-    radial-gradient(580px 460px at 94% 96%, rgba(233, 180, 85, 0.14), transparent 68%),
+    radial-gradient(640px 460px at 6% 4%, rgba(111, 191, 143, 0.14), transparent 68%),
+    radial-gradient(580px 460px at 94% 96%, rgba(233, 180, 85, 0.12), transparent 68%),
     #f5f7fb !important;
 }
 
 .theme--dark .v-main__wrap {
   background:
-    radial-gradient(640px 460px at 6% 4%, rgba(111, 191, 143, 0.12), transparent 68%),
-    radial-gradient(580px 460px at 94% 96%, rgba(233, 180, 85, 0.10), transparent 68%),
+    radial-gradient(640px 460px at 6% 4%, rgba(111, 191, 143, 0.10), transparent 68%),
+    radial-gradient(580px 460px at 94% 96%, rgba(233, 180, 85, 0.08), transparent 68%),
     #15171c !important;
 }
 
-/* Ensure non-iframe pages blend cleanly without extra height overflow */
 .v-main__wrap > .container {
   background: transparent !important;
 }
 
-/* ─── Top System Title Bar (shared) ─── */
+/* ─── Top System Title Bar (edge-to-edge, single crisp bottom hairline) ─── */
 .v-system-bar {
-  user-select: none;
-  -webkit-user-select: none;
+  left: 0 !important;
+  right: 0 !important;
+  width: 100% !important;
+  height: var(--cwu-bar-h) !important;
+  box-sizing: border-box !important;
   padding-top: 0 !important;
   padding-bottom: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  display: flex !important;
   align-items: center !important;
+  user-select: none;
+  -webkit-user-select: none;
 }
 
 .theme--light.v-application .v-system-bar {
   background: linear-gradient(
     90deg,
-    rgba(232, 245, 238, 0.94) 0%,
-    rgba(244, 247, 250, 0.94) 50%,
-    rgba(250, 244, 234, 0.94) 100%
+    #eaf5ef 0%,
+    #f4f7fa 50%,
+    #f9f3ea 100%
   ) !important;
-  border-bottom: 1px solid rgba(15, 23, 42, 0.06) !important;
+  border-bottom: 1px solid var(--cwu-divider-light) !important;
 }
 
 .theme--dark.v-application .v-system-bar {
   background: linear-gradient(
     90deg,
-    rgba(24, 31, 29, 0.94) 0%,
-    rgba(23, 25, 30, 0.94) 50%,
-    rgba(30, 26, 22, 0.94) 100%
+    #1a2220 0%,
+    #181b21 50%,
+    #201c17 100%
   ) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.07) !important;
+  border-bottom: 1px solid var(--cwu-divider-dark) !important;
+}
+
+.v-system-bar > .d-flex.ml-2 {
+  margin-left: 10px !important;
+  height: 100%;
+  display: inline-flex !important;
+  align-items: center !important;
+  gap: 7px;
+}
+
+.v-system-bar > .d-flex.ml-2 > img {
+  display: block !important;
+  width: 17px !important;
+  height: 17px !important;
+  margin-right: 0 !important;
+  flex-shrink: 0;
 }
 
 .v-system-bar .text-caption {
   font-size: 12.5px !important;
   font-weight: 600 !important;
-  letter-spacing: 0.3px !important;
+  letter-spacing: 0.25px !important;
   line-height: 1 !important;
 }
 
-/* ─── Shared Navigation Drawer Base (GPU-friendly, zero blur-kernel lag) ─── */
+/* ─── Shared Navigation Drawer (single crisp right border, zero double seam) ─── */
 .v-navigation-drawer {
-  /* Same duration & curve as Vuetify .v-main so drawer and main move in exact lockstep */
+  top: var(--cwu-bar-h) !important;
+  height: calc(100% - var(--cwu-bar-h)) !important;
+  max-height: calc(100% - var(--cwu-bar-h)) !important;
+  box-shadow: none !important;
   transition-property: width, transform !important;
   transition-duration: var(--cwu-dur) !important;
   transition-timing-function: var(--cwu-ease) !important;
@@ -130,13 +172,14 @@ html.cwu-native-glass .theme--dark.v-application {
 .v-navigation-drawer .v-navigation-drawer__content {
   display: flex;
   flex-direction: column;
+  height: 100%;
   overflow-x: hidden !important;
   overflow-y: auto;
 }
 
 .v-navigation-drawer .v-navigation-drawer__content > .v-list {
   background: transparent !important;
-  padding: 10px 10px 12px !important;
+  padding: 10px 10px 14px !important;
   display: flex;
   flex-direction: column;
   flex: 1 1 auto;
@@ -145,22 +188,22 @@ html.cwu-native-glass .theme--dark.v-application {
 }
 
 .v-navigation-drawer--mini-variant .v-navigation-drawer__content > .v-list {
-  padding: 10px 6px 12px !important;
+  padding: 10px 6px 14px !important;
 }
 
-/* Remove Vuetify's asymmetric shaped pill radius for crisp symmetry */
+/* Symmetric item radii (overrides Vuetify's asymmetric v-sheet--shaped 32px pill) */
 .v-application--is-ltr .v-navigation-drawer .v-list.v-sheet--shaped .v-list-item,
 .v-application--is-ltr .v-navigation-drawer .v-list.v-sheet--shaped .v-list-item::before,
 .v-application--is-ltr .v-navigation-drawer .v-list.v-sheet--shaped .v-list-item > .v-ripple__container {
-  border-radius: 10px !important;
+  border-radius: 8px !important;
 }
 
 .v-navigation-drawer .v-list-item {
   position: relative;
-  margin: 1px 0 !important;
+  margin: 0 !important;
   padding: 0 11px !important;
   min-height: 36px !important;
-  border-radius: 10px !important;
+  border-radius: 8px !important;
   overflow: hidden;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
@@ -180,7 +223,7 @@ html.cwu-native-glass .theme--dark.v-application {
 }
 
 .v-navigation-drawer .v-list-item__icon {
-  margin: 0 12px 0 0 !important;
+  margin: 0 11px 0 0 !important;
   min-width: 22px !important;
   height: 22px !important;
   align-self: center !important;
@@ -192,6 +235,7 @@ html.cwu-native-glass .theme--dark.v-application {
 
 .v-navigation-drawer .v-list-item__icon .v-icon {
   font-size: 19px !important;
+  line-height: 1 !important;
 }
 
 .v-navigation-drawer .v-list-item__content {
@@ -203,7 +247,7 @@ html.cwu-native-glass .theme--dark.v-application {
 .v-navigation-drawer .v-list-item__title {
   font-size: 13.5px !important;
   font-weight: 500 !important;
-  letter-spacing: 0.2px;
+  letter-spacing: 0.15px;
   line-height: 1.35 !important;
   white-space: nowrap !important;
   overflow: hidden !important;
@@ -238,7 +282,7 @@ html.cwu-native-glass .theme--dark.v-application {
   display: none !important;
 }
 
-/* Crisp hairline divider separating bottom utility group (登录 / 设置 / 关于我们) */
+/* Bottom utility group divider (登录 / 设置 / 关于我们) */
 .v-navigation-drawer .v-list > .mt-auto {
   margin-top: auto !important;
   padding-top: 8px;
@@ -250,7 +294,7 @@ html.cwu-native-glass .theme--dark.v-application {
   display: block;
   height: 1px;
   margin: 0 6px 8px;
-  background: rgba(15, 23, 42, 0.08);
+  background: var(--cwu-divider-light);
 }
 
 .theme--dark .v-navigation-drawer .v-list > .mt-auto::before {
@@ -258,10 +302,10 @@ html.cwu-native-glass .theme--dark.v-application {
   display: block;
   height: 1px;
   margin: 0 6px 8px;
-  background: rgba(255, 255, 255, 0.09);
+  background: var(--cwu-divider-dark);
 }
 
-/* Subtle secondary styling for 收起导航 toggle */
+/* Secondary styling for 收起导航 toggle */
 .v-navigation-drawer .v-list-item:has(.mdi-chevron-left),
 .v-navigation-drawer .v-list-item:has(.mdi-chevron-right) {
   margin-top: 6px !important;
@@ -280,40 +324,31 @@ html.cwu-native-glass .theme--dark.v-application {
   font-weight: 500 !important;
 }
 
-/* Crisp unread badge styling */
 .v-navigation-drawer .v-badge__badge {
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.9);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.92);
 }
 
 .theme--dark .v-navigation-drawer .v-badge__badge {
-  box-shadow: 0 0 0 2px rgba(24, 27, 32, 0.9);
+  box-shadow: 0 0 0 2px rgba(24, 27, 32, 0.92);
 }
 
 /* Default / Linux Sidebar Surface */
 .theme--light.v-application .v-navigation-drawer {
-  background: linear-gradient(
-    180deg,
-    #e8f3ee 0%,
-    #f2f5f8 48%,
-    #f8f2e8 100%
-  ) !important;
+  background: linear-gradient(180deg, #e8f3ee 0%, #f2f5f8 48%, #f8f2e8 100%) !important;
 }
 
 .theme--dark.v-application .v-navigation-drawer {
-  background: linear-gradient(
-    180deg,
-    #18221f 0%,
-    #1a1d24 50%,
-    #211d18 100%
-  ) !important;
+  background: linear-gradient(180deg, #18221f 0%, #1a1d24 50%, #211d18 100%) !important;
 }
 
 .theme--light.v-application .v-navigation-drawer__border {
-  background-color: rgba(15, 23, 42, 0.07) !important;
+  background-color: var(--cwu-divider-light) !important;
+  width: 1px !important;
 }
 
 .theme--dark.v-application .v-navigation-drawer__border {
-  background-color: rgba(255, 255, 255, 0.07) !important;
+  background-color: var(--cwu-divider-dark) !important;
+  width: 1px !important;
 }
 
 .theme--light.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
@@ -325,57 +360,26 @@ html.cwu-native-glass .theme--dark.v-application {
 }
 
 .theme--light.v-application .v-navigation-drawer .v-list-item--active {
-  background: rgba(255, 255, 255, 0.92) !important;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06), inset 0 0 0 1px rgba(15, 23, 42, 0.05);
+  background: rgba(255, 255, 255, 0.94) !important;
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.06), inset 0 0 0 1px rgba(15, 23, 42, 0.05);
 }
 
 .theme--dark.v-application .v-navigation-drawer .v-list-item--active {
   background: rgba(255, 255, 255, 0.11) !important;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.28), inset 0 0 0 1px rgba(255, 255, 255, 0.08);
 }
 
 /* ═══════════════════════════════════════════════════════════════
-   macOS: Clean Luminous Sidebar & Aligned 44px Overlay Titlebar
-   (No CSS backdrop-filter on animated drawer => smooth 120fps collapse)
+   macOS: Opaque Overlay Window (clean native rounded corners,
+   aligned 44px bar, zero double seams, 120fps collapse)
    ═══════════════════════════════════════════════════════════════ */
 html.cwu-platform-macos .v-system-bar {
-  height: var(--cwu-bar-h) !important;
   padding-left: 80px !important;
-  border-bottom-width: 0.5px !important;
+  padding-right: 12px !important;
 }
 
 html.cwu-platform-macos .v-system-bar > .d-flex.ml-2 {
   margin-left: 0 !important;
-  height: 100%;
-  display: inline-flex !important;
-  align-items: center !important;
-}
-
-html.cwu-platform-macos .v-system-bar > .d-flex.ml-2 > img {
-  display: block;
-  width: 18px !important;
-  height: 18px !important;
-  margin-right: 7px !important;
-}
-
-html.cwu-platform-macos .theme--light.v-application .v-system-bar {
-  background: linear-gradient(
-    90deg,
-    rgba(235, 246, 240, 0.90) 0%,
-    rgba(244, 247, 250, 0.90) 55%,
-    rgba(250, 244, 235, 0.90) 100%
-  ) !important;
-  border-bottom-color: rgba(15, 23, 42, 0.08) !important;
-}
-
-html.cwu-platform-macos .theme--dark.v-application .v-system-bar {
-  background: linear-gradient(
-    90deg,
-    rgba(26, 33, 31, 0.90) 0%,
-    rgba(25, 27, 33, 0.90) 55%,
-    rgba(32, 28, 23, 0.90) 100%
-  ) !important;
-  border-bottom-color: rgba(255, 255, 255, 0.09) !important;
 }
 
 html.cwu-platform-macos .v-system-bar .window-control-btn,
@@ -383,151 +387,58 @@ html.cwu-platform-macos .v-system-bar .cwu-max-btn {
   display: none !important;
 }
 
-html.cwu-platform-macos .v-navigation-drawer {
-  top: var(--cwu-bar-h) !important;
-  max-height: calc(100% - var(--cwu-bar-h)) !important;
-}
-
 html.cwu-platform-macos .v-main {
   padding-top: var(--cwu-bar-h) !important;
 }
 
-/* Luminous high-opacity surface avoids muddy grey when window is unfocused or over dark wallpaper */
-html.cwu-platform-macos .theme--light.v-application .v-navigation-drawer {
-  background: linear-gradient(
-    180deg,
-    rgba(232, 245, 239, 0.88) 0%,
-    rgba(242, 246, 249, 0.86) 50%,
-    rgba(249, 243, 233, 0.86) 100%
-  ) !important;
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.6);
-}
-
-html.cwu-platform-macos .theme--dark.v-application .v-navigation-drawer {
-  background: linear-gradient(
-    180deg,
-    rgba(24, 34, 31, 0.88) 0%,
-    rgba(24, 26, 32, 0.88) 50%,
-    rgba(33, 28, 22, 0.88) 100%
-  ) !important;
-  box-shadow: inset -1px 0 0 rgba(255, 255, 255, 0.06);
-}
-
-html.cwu-platform-macos .theme--light.v-application .v-navigation-drawer__border {
-  background-color: rgba(15, 23, 42, 0.08) !important;
-  width: 0.5px !important;
-}
-
-html.cwu-platform-macos .theme--dark.v-application .v-navigation-drawer__border {
-  background-color: rgba(255, 255, 255, 0.11) !important;
-  width: 0.5px !important;
+/* Extra bottom clearance so bottom active item never crowds macOS rounded window corner */
+html.cwu-platform-macos .v-navigation-drawer .v-navigation-drawer__content > .v-list {
+  padding: 10px 10px 18px !important;
 }
 
 html.cwu-platform-macos .v-navigation-drawer .v-list-item {
-  border-radius: 10px !important;
   min-height: 35px !important;
 }
 
 html.cwu-platform-macos .v-navigation-drawer .v-list-item__title {
   font-size: 13px !important;
-  letter-spacing: 0.15px;
-}
-
-html.cwu-platform-macos .theme--light.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
-  background: rgba(15, 23, 42, 0.05) !important;
-}
-
-html.cwu-platform-macos .theme--dark.v-application .v-navigation-drawer .v-list-item:not(.v-list-item--active):hover {
-  background: rgba(255, 255, 255, 0.08) !important;
-}
-
-html.cwu-platform-macos .theme--light.v-application .v-navigation-drawer .v-list-item--active {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(255, 255, 255, 0.86) 100%
-  ) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    inset 0 0 0 0.5px rgba(15, 23, 42, 0.06),
-    0 3px 10px rgba(15, 23, 42, 0.07) !important;
-}
-
-html.cwu-platform-macos .theme--dark.v-application .v-navigation-drawer .v-list-item--active {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.18) 0%,
-    rgba(255, 255, 255, 0.11) 100%
-  ) !important;
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.26),
-    inset 0 0 0 0.5px rgba(255, 255, 255, 0.12),
-    0 3px 12px rgba(0, 0, 0, 0.30) !important;
 }
 
 /* ═══════════════════════════════════════════════════════════════
    Windows 11: Fluent 2 / WinUI 3 Mica NavigationView Sidebar
    ═══════════════════════════════════════════════════════════════ */
 html.cwu-platform-windows .theme--light.v-application .v-system-bar {
-  background: rgba(243, 246, 249, 0.90) !important;
-  border-bottom: 1px solid rgba(0, 0, 0, 0.05) !important;
+  background: rgba(243, 246, 249, 0.94) !important;
 }
 
 html.cwu-platform-windows .theme--dark.v-application .v-system-bar {
-  background: rgba(30, 32, 38, 0.90) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.055) !important;
+  background: rgba(30, 32, 38, 0.94) !important;
 }
 
 html.cwu-platform-windows.cwu-native-glass .theme--light.v-application .v-system-bar {
-  background: rgba(243, 246, 249, 0.62) !important;
+  background: rgba(243, 246, 249, 0.72) !important;
 }
 
 html.cwu-platform-windows.cwu-native-glass .theme--dark.v-application .v-system-bar {
-  background: rgba(30, 32, 38, 0.62) !important;
-}
-
-html.cwu-platform-windows .theme--light.v-application .v-navigation-drawer {
-  background: linear-gradient(
-    180deg,
-    rgba(232, 244, 238, 0.92) 0%,
-    rgba(241, 245, 249, 0.94) 48%,
-    rgba(248, 242, 232, 0.92) 100%
-  ) !important;
-}
-
-html.cwu-platform-windows .theme--dark.v-application .v-navigation-drawer {
-  background: linear-gradient(
-    180deg,
-    rgba(25, 34, 32, 0.94) 0%,
-    rgba(27, 29, 35, 0.94) 50%,
-    rgba(34, 30, 24, 0.94) 100%
-  ) !important;
+  background: rgba(30, 32, 38, 0.72) !important;
 }
 
 html.cwu-platform-windows.cwu-native-glass .theme--light.v-application .v-navigation-drawer {
   background: linear-gradient(
     180deg,
-    rgba(236, 246, 241, 0.66) 0%,
-    rgba(243, 246, 249, 0.62) 50%,
-    rgba(249, 243, 234, 0.64) 100%
+    rgba(234, 245, 239, 0.76) 0%,
+    rgba(242, 245, 249, 0.74) 50%,
+    rgba(248, 242, 233, 0.74) 100%
   ) !important;
 }
 
 html.cwu-platform-windows.cwu-native-glass .theme--dark.v-application .v-navigation-drawer {
   background: linear-gradient(
     180deg,
-    rgba(26, 33, 32, 0.64) 0%,
-    rgba(28, 30, 36, 0.62) 50%,
-    rgba(34, 30, 26, 0.64) 100%
+    rgba(25, 34, 32, 0.76) 0%,
+    rgba(27, 29, 35, 0.74) 50%,
+    rgba(34, 30, 24, 0.76) 100%
   ) !important;
-}
-
-html.cwu-platform-windows .theme--light.v-application .v-navigation-drawer__border {
-  background-color: rgba(0, 0, 0, 0.055) !important;
-}
-
-html.cwu-platform-windows .theme--dark.v-application .v-navigation-drawer__border {
-  background-color: rgba(255, 255, 255, 0.065) !important;
 }
 
 /* WinUI 3 NavigationView items: crisp 6px radius + 3px left accent indicator pill */
@@ -541,7 +452,6 @@ html.cwu-platform-windows .v-navigation-drawer .v-list-item {
 html.cwu-platform-windows .v-navigation-drawer .v-list-item {
   min-height: 38px !important;
   padding: 0 12px 0 14px !important;
-  margin: 1px 0 !important;
 }
 
 html.cwu-platform-windows .v-navigation-drawer--mini-variant .v-list-item {
@@ -579,18 +489,18 @@ html.cwu-platform-windows .theme--dark.v-application .v-navigation-drawer .v-lis
 html.cwu-platform-windows .v-navigation-drawer .v-list-item--active::after {
   content: "";
   position: absolute;
-  left: 1px;
+  left: 2px;
   top: 50%;
   transform: translateY(-50%);
   width: 3px;
-  height: 18px;
+  height: 16px;
   min-height: 0 !important;
   border-radius: 999px;
   background-color: currentColor;
   opacity: 0.95;
 }
 
-/* Windows 11 Fluent caption buttons (minimize / maximize / close) */
+/* Windows / Linux caption buttons (minimize / maximize / close) */
 .cwu-max-btn {
   appearance: none;
   border: none;
@@ -627,91 +537,116 @@ html.cwu-platform-windows .v-navigation-drawer .v-list-item--active::after {
 
 .cwu-max-btn .v-icon {
   color: inherit !important;
-  line-height: 1;
+  line-height: 1 !important;
 }
 
 html.cwu-platform-windows .v-system-bar .window-control-btn.red {
   background-color: #c42b1c !important;
 }
 
-/* ─── Single-Window Embedded Browser Global Back Bar ─── */
+/* ─── Single-Window Embedded Browser Toolbar (clean 3-column grid, 1 Back button) ─── */
 .v-system-bar.cwu-browser-active > .d-flex.ml-2,
 .v-system-bar.cwu-browser-active > .spacer {
   display: none !important;
 }
 
 .cwu-browser-bar {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 6px;
+  column-gap: 10px;
   flex: 1 1 auto;
   min-width: 0;
   height: 100%;
-  padding: 0 8px 0 6px;
+  padding: 0 8px;
+  box-sizing: border-box;
 }
 
 html.cwu-platform-macos .cwu-browser-bar {
-  padding-left: 0;
-  padding-right: 12px;
+  padding: 0;
 }
 
-.cwu-nav-back-btn {
+.cwu-nav-left,
+.cwu-nav-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  flex-shrink: 0;
+}
+
+.cwu-nav-back-btn,
+.cwu-nav-icon-btn {
   appearance: none;
   border: none;
   height: 24px;
-  padding: 0 10px 0 7px;
-  border-radius: 999px;
+  border-radius: 7px;
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  font-size: 12px;
-  font-weight: 600;
+  justify-content: center;
+  box-sizing: border-box;
   cursor: pointer;
-  flex-shrink: 0;
+  line-height: 1;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-html.cwu-platform-macos .cwu-nav-back-btn {
-  height: 26px;
-  padding: 0 11px 0 8px;
+html.cwu-platform-macos .cwu-nav-back-btn,
+html.cwu-platform-macos .cwu-nav-icon-btn {
+  height: 28px;
+  border-radius: 8px;
+}
+
+.cwu-nav-back-btn {
+  padding: 0 10px 0 8px;
+  gap: 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.cwu-nav-icon-btn {
+  width: 24px;
+  padding: 0;
+  background: transparent;
+}
+
+html.cwu-platform-macos .cwu-nav-icon-btn {
+  width: 28px;
+}
+
+.cwu-nav-back-btn .v-icon,
+.cwu-nav-icon-btn .v-icon {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  width: 15px !important;
+  height: 15px !important;
+  font-size: 15px !important;
+  line-height: 1 !important;
+  color: inherit !important;
+}
+
+.cwu-nav-back-btn > span {
+  display: inline-block;
+  line-height: 1;
 }
 
 .theme--light .cwu-nav-back-btn {
-  background: rgba(15, 23, 42, 0.08);
+  background: rgba(15, 23, 42, 0.065);
   color: #1e293b;
 }
 
 .theme--light .cwu-nav-back-btn:hover {
-  background: rgba(15, 23, 42, 0.14);
+  background: rgba(15, 23, 42, 0.12);
 }
 
 .theme--dark .cwu-nav-back-btn {
-  background: rgba(255, 255, 255, 0.12);
-  color: #f8fafc;
+  background: rgba(255, 255, 255, 0.10);
+  color: #f1f5f9;
 }
 
 .theme--dark .cwu-nav-back-btn:hover {
-  background: rgba(255, 255, 255, 0.20);
-}
-
-.cwu-nav-back-btn .v-icon {
-  font-size: 15px !important;
-  color: inherit !important;
-}
-
-.cwu-nav-icon-btn {
-  appearance: none;
-  border: none;
-  background: transparent;
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  flex-shrink: 0;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  background: rgba(255, 255, 255, 0.17);
 }
 
 .theme--light .cwu-nav-icon-btn {
@@ -732,24 +667,19 @@ html.cwu-platform-macos .cwu-nav-back-btn {
   color: #f8fafc;
 }
 
-.cwu-nav-icon-btn .v-icon {
-  font-size: 15px !important;
-  color: inherit !important;
-}
-
 .cwu-nav-title {
-  flex: 1 1 auto;
   min-width: 0;
+  text-align: center;
   font-size: 12.5px;
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  padding: 0 6px;
   opacity: 0.85;
 }
 
-/* Thin polished scrollbars (also eliminates thick classic macOS scrollbar track) */
+/* Thin polished scrollbars */
 * {
   scrollbar-width: thin;
   scrollbar-color: rgba(15, 23, 42, 0.20) transparent;
@@ -790,7 +720,9 @@ html.cwu-platform-macos .cwu-nav-back-btn {
   .v-main,
   .v-navigation-drawer,
   .v-navigation-drawer .v-list-item,
-  .cwu-max-btn {
+  .cwu-max-btn,
+  .cwu-nav-back-btn,
+  .cwu-nav-icon-btn {
     transition: none !important;
   }
 }

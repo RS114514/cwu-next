@@ -1,15 +1,12 @@
-/// Returns `true` when the host OS supports native translucent window materials
-/// (macOS 26+ Liquid Glass / macOS 10.15-15 Sidebar vibrancy, or Windows 11 Mica).
+/// Returns `true` when the host OS uses native transparent window materials
+/// (Windows 11 Mica). macOS uses an opaque overlay window so rounded corners,
+/// child webviews, and unfocused states always render cleanly without muddy grey seams.
 pub fn supports_native_glass() -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        true
-    }
     #[cfg(target_os = "windows")]
     {
         read_windows_build_number().is_some_and(|b| b >= 22000)
     }
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    #[cfg(not(target_os = "windows"))]
     {
         false
     }

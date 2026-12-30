@@ -154,19 +154,12 @@ fn main() {
 
             #[cfg(target_os = "macos")]
             {
-                use tauri::window::{Effect, EffectState, EffectsBuilder};
                 builder = builder
-                    .transparent(true)
                     .decorations(true)
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
                     .traffic_light_position(tauri::LogicalPosition::new(16.0, 20.0))
-                    .effects(
-                        EffectsBuilder::new()
-                            .effects([Effect::LiquidGlassRegular, Effect::Sidebar])
-                            .state(EffectState::Active)
-                            .build(),
-                    );
+                    .shadow(true);
             }
             #[cfg(target_os = "windows")]
             {
@@ -176,9 +169,10 @@ fn main() {
                         .transparent(true)
                         .no_redirection_bitmap(true)
                         .decorations(false)
+                        .shadow(true)
                         .effects(EffectsBuilder::new().effect(Effect::Mica).build());
                 } else {
-                    builder = builder.decorations(false);
+                    builder = builder.decorations(false).shadow(true);
                 }
             }
             #[cfg(not(any(target_os = "macos", target_os = "windows")))]

@@ -361,23 +361,21 @@
       overlay = document.createElement("div");
       overlay.className = "cwu-browser-bar";
       overlay.innerHTML =
-        '<button type="button" class="cwu-nav-back-btn" title="返回春戊客户端" aria-label="返回春戊客户端">' +
+        '<div class="cwu-nav-left">' +
+        '<button type="button" class="cwu-nav-back-btn" data-act="close" title="返回春戊客户端" aria-label="返回春戊客户端">' +
         '<i class="v-icon notranslate mdi mdi-arrow-left" aria-hidden="true"></i>' +
         "<span>返回</span></button>" +
-        '<button type="button" class="cwu-nav-icon-btn" data-act="back" title="网页后退" aria-label="网页后退">' +
-        '<i class="v-icon notranslate mdi mdi-chevron-left" aria-hidden="true"></i></button>' +
+        "</div>" +
         '<span class="cwu-nav-title"></span>' +
+        '<div class="cwu-nav-right">' +
         '<button type="button" class="cwu-nav-icon-btn" data-act="reload" title="刷新网页" aria-label="刷新网页">' +
         '<i class="v-icon notranslate mdi mdi-refresh" aria-hidden="true"></i></button>' +
         '<button type="button" class="cwu-nav-icon-btn" data-act="ext" title="在外部浏览器打开" aria-label="在外部浏览器打开">' +
-        '<i class="v-icon notranslate mdi mdi-open-in-new" aria-hidden="true"></i></button>';
-      overlay.querySelector(".cwu-nav-back-btn").addEventListener("click", function (ev) {
+        '<i class="v-icon notranslate mdi mdi-open-in-new" aria-hidden="true"></i></button>' +
+        "</div>";
+      overlay.querySelector('[data-act="close"]').addEventListener("click", function (ev) {
         ev.stopPropagation();
         window.ipcRenderer.send("browser.close");
-      });
-      overlay.querySelector('[data-act="back"]').addEventListener("click", function (ev) {
-        ev.stopPropagation();
-        window.ipcRenderer.send("browser.back");
       });
       overlay.querySelector('[data-act="reload"]').addEventListener("click", function (ev) {
         ev.stopPropagation();
