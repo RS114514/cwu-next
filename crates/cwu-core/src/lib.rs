@@ -10,7 +10,7 @@ pub mod updater;
 pub mod ws;
 
 /// Base semver version (kept in sync with Cargo.toml).
-pub const APP_VERSION: &str = "3.0.0-beta.3";
+pub const APP_VERSION: &str = "3.0.0-beta.4";
 
 /// Returns the version string to display in UI (CI sets `CWU_DISPLAY_VERSION` from the git tag).
 pub fn display_version() -> &'static str {

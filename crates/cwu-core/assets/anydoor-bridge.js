@@ -83,36 +83,9 @@
     if (isWin8Tile) {
       e.preventDefault();
       e.stopPropagation();
-      var body = document.body;
-      var clickedRect = a.getBoundingClientRect();
-      var cx0 = clickedRect.left + clickedRect.width / 2;
-      var cy0 = clickedRect.top + clickedRect.height / 2;
-      var allItems = document.querySelectorAll(".nav-item");
-      for (var k = 0; k < allItems.length; k++) {
-        var it = allItems[k];
-        if (it === a) {
-          it.style.setProperty("--cwu-exit-delay", "0ms");
-          continue;
-        }
-        var ir = it.getBoundingClientRect();
-        var dx = ir.left + ir.width / 2 - cx0;
-        var dy = ir.top + ir.height / 2 - cy0;
-        var d = Math.hypot(dx, dy);
-        // Subtle outward wave from clicked tile (capped at 90ms so launch feels instant)
-        var exitDelay = Math.min(90, Math.round(d * 0.1));
-        it.style.setProperty("--cwu-exit-delay", exitDelay + "ms");
-      }
-      if (body) {
-        body.classList.add("cwu-win8-launching");
-        a.classList.add("cwu-tile-picked");
-      }
-      setTimeout(function () {
+      launchWin8Splash(a, label, function () {
         dispatchLink(resolved, label, ext);
-        setTimeout(function () {
-          if (body) body.classList.remove("cwu-win8-launching");
-          a.classList.remove("cwu-tile-picked");
-        }, 420);
-      }, 175);
+      });
       return;
     }
     if (dispatchLink(resolved, label, ext)) {
@@ -124,30 +97,100 @@
   document.addEventListener("click", function (e) { onAnchorEvent(e, false); }, true);
   document.addEventListener("auxclick", function (e) { onAnchorEvent(e, true); }, true);
 
-  // ─── Windows 8 / Phone Turnstile Wave Stagger, 3D Slab Tilt & Return Replay ───
+  // ─── Authentic Windows 8 Start Screen Motion (Column Slide, Subtle Tilt & 180° Tile Flip Splash) ───
   var reducedMotion = false;
   try {
     reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   } catch (_) {}
 
   var animatedTiles = new WeakSet();
+  var activeSplashStage = null;
 
-  function computeDiagonalWaveDelays(items, stepMs, maxMs) {
+  function cleanupWin8Splash() {
+    if (activeSplashStage && activeSplashStage.parentNode) {
+      activeSplashStage.parentNode.removeChild(activeSplashStage);
+    }
+    activeSplashStage = null;
+    if (document.body) document.body.classList.remove("cwu-win8-launching");
+    var picked = document.querySelectorAll(".cwu-tile-picked");
+    for (var i = 0; i < picked.length; i++) picked[i].classList.remove("cwu-tile-picked");
+  }
+
+  function launchWin8Splash(anchor, label, onReady) {
+    cleanupWin8Splash();
+    var body = document.body;
+    var tile = anchor.querySelector(".nav-tile") || anchor;
+    var rect = tile.getBoundingClientRect();
+    var bg = "#1266bb";
+    try {
+      bg = window.getComputedStyle(tile).backgroundColor || bg;
+    } catch (_) {}
+    var svgEl = tile.querySelector("svg");
+    var svgMarkup = svgEl ? svgEl.outerHTML : "";
+
+    var stage = document.createElement("div");
+    stage.className = "cwu-win8-splash-stage";
+    var card = document.createElement("div");
+    card.className = "cwu-win8-splash-card";
+    card.style.left = rect.left + "px";
+    card.style.top = rect.top + "px";
+    card.style.width = rect.width + "px";
+    card.style.height = rect.height + "px";
+
+    var front = document.createElement("div");
+    front.className = "cwu-win8-splash-face cwu-win8-splash-front";
+    front.style.background = bg;
+    front.innerHTML = tile.innerHTML;
+
+    var back = document.createElement("div");
+    back.className = "cwu-win8-splash-face cwu-win8-splash-back";
+    back.style.background = bg;
+    var backTitle = document.createElement("div");
+    backTitle.className = "cwu-splash-title";
+    backTitle.textContent = label || "";
+    if (svgMarkup) back.innerHTML = svgMarkup;
+    back.appendChild(backTitle);
+
+    card.appendChild(front);
+    card.appendChild(back);
+    stage.appendChild(card);
+    if (body) {
+      body.appendChild(stage);
+      body.classList.add("cwu-win8-launching");
+      anchor.classList.add("cwu-tile-picked");
+    }
+    activeSplashStage = stage;
+
+    // Trigger 180deg flip + full-viewport expand on next frame
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (!activeSplashStage) return;
+        card.style.left = "0px";
+        card.style.top = "0px";
+        card.style.width = "100vw";
+        card.style.height = "100vh";
+        card.classList.add("is-expanded");
+      });
+    });
+
+    setTimeout(function () {
+      if (typeof onReady === "function") onReady();
+      setTimeout(cleanupWin8Splash, 380);
+    }, 250);
+  }
+
+  function computeColumnSlideDelays(items, stepMs, maxMs) {
     if (!items || !items.length) return;
     var minX = Infinity;
-    var minY = Infinity;
     var rects = [];
     for (var i = 0; i < items.length; i++) {
       var r = items[i].getBoundingClientRect();
       rects.push(r);
       if (r.left < minX) minX = r.left;
-      if (r.top < minY) minY = r.top;
     }
     for (var j = 0; j < items.length; j++) {
-      var rc = rects[j];
-      var col = Math.max(0, (rc.left - minX) / 110);
-      var row = Math.max(0, (rc.top - minY) / 110);
-      var delay = Math.min(maxMs, Math.round((row * 1.15 + col * 0.9) * stepMs));
+      var col = Math.max(0, (rects[j].left - minX) / 140);
+      var delay = Math.min(maxMs, Math.round(col * stepMs));
       items[j].style.setProperty("--cwu-wave-delay", delay + "ms");
     }
   }
@@ -164,7 +207,7 @@
       }
     }
     if (fresh.length) {
-      computeDiagonalWaveDelays(fresh, 32, 260);
+      computeColumnSlideDelays(fresh, 28, 190);
       for (var j = 0; j < fresh.length; j++) {
         fresh[j].classList.add("cwu-win8-in");
       }
@@ -172,28 +215,27 @@
     var cd = document.querySelector(".cd-card");
     if (cd && !animatedTiles.has(cd)) {
       animatedTiles.add(cd);
-      cd.style.setProperty("--cwu-card-delay", "220ms");
+      cd.style.setProperty("--cwu-card-delay", "140ms");
       cd.classList.add("cwu-win8-in");
     }
     var wc = document.querySelector(".w-card");
     if (wc && !animatedTiles.has(wc)) {
       animatedTiles.add(wc);
-      wc.style.setProperty("--cwu-card-delay", "280ms");
+      wc.style.setProperty("--cwu-card-delay", "190ms");
       wc.classList.add("cwu-win8-in");
     }
   }
 
-  function replayTurnstileReturn() {
+  function replayWin8Return() {
+    cleanupWin8Splash();
     if (reducedMotion) return;
     if (document.body && document.body.classList.contains("admin")) return;
-    if (document.body) document.body.classList.remove("cwu-win8-launching");
     var items = Array.prototype.slice.call(document.querySelectorAll("#navGrid .nav-item, .nav-item"));
     if (!items.length) return;
     for (var i = 0; i < items.length; i++) {
       items[i].classList.remove("cwu-tile-picked", "cwu-win8-in", "cwu-win8-return");
     }
-    computeDiagonalWaveDelays(items, 26, 210);
-    // Force single reflow so Turnstile return keyframes replay crisply
+    computeColumnSlideDelays(items, 22, 150);
     void document.body.offsetWidth;
     for (var j = 0; j < items.length; j++) {
       items[j].classList.add("cwu-win8-return");
@@ -210,33 +252,26 @@
         obs.observe(grid, { childList: true, subtree: true });
       }
     }
-    // Replay silky Turnstile return wave when returning via browser history/bfcache
     window.addEventListener("pageshow", function (ev) {
-      if (ev && ev.persisted) replayTurnstileReturn();
-      else {
-        if (document.body) document.body.classList.remove("cwu-win8-launching");
-        var picked = document.querySelectorAll(".cwu-tile-picked");
-        for (var i = 0; i < picked.length; i++) picked[i].classList.remove("cwu-tile-picked");
-      }
+      if (ev && ev.persisted) replayWin8Return();
+      else cleanupWin8Splash();
     });
 
-    // Live 3D hinged slab tilt physics on pointer press
+    // Subtle Windows 8 Metro press tilt (max ±4.5deg, clean center press)
     var activeTile = null;
     function applyTilt(item, clientX, clientY) {
       var r = item.getBoundingClientRect();
       if (!r.width || !r.height) return;
-      var nx = ((clientX - r.left) / r.width) * 2 - 1;
-      var ny = ((clientY - r.top) / r.height) * 2 - 1;
-      nx = Math.max(-1, Math.min(1, nx));
-      ny = Math.max(-1, Math.min(1, ny));
+      var nx = Math.max(-1, Math.min(1, ((clientX - r.left) / r.width) * 2 - 1));
+      var ny = Math.max(-1, Math.min(1, ((clientY - r.top) / r.height) * 2 - 1));
       var dist = Math.hypot(nx, ny);
       var transform;
-      if (dist < 0.32) {
-        transform = "perspective(520px) translate3d(0, 0, -14px) scale(0.95)";
+      if (dist < 0.35) {
+        transform = "perspective(700px) scale(0.965)";
       } else {
-        var rx = (-ny * 12.5).toFixed(2);
-        var ry = (nx * 12.5).toFixed(2);
-        transform = "perspective(520px) rotateX(" + rx + "deg) rotateY(" + ry + "deg) translate3d(0, 0, -8px) scale(0.97)";
+        var rx = (-ny * 4.5).toFixed(2);
+        var ry = (nx * 4.5).toFixed(2);
+        transform = "perspective(700px) rotateX(" + rx + "deg) rotateY(" + ry + "deg) scale(0.975)";
       }
       item.style.setProperty("--cwu-tilt", transform);
     }
@@ -419,7 +454,7 @@
     if (d.type === "cwu:theme" && typeof d.dark === "boolean") {
       applyTheme(d.dark);
     } else if (d.type === "cwu:browser-closed") {
-      replayTurnstileReturn();
+      replayWin8Return();
     }
   });
 
