@@ -77,6 +77,26 @@
       .replace(/\s+/g, " ")
       .slice(0, 48);
     var ext = !!(isAux || e.ctrlKey || e.metaKey || e.shiftKey);
+    var isWin8Tile = !ext && a.classList.contains("nav-item") &&
+      !(document.body && document.body.classList.contains("admin")) &&
+      !(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (isWin8Tile) {
+      e.preventDefault();
+      e.stopPropagation();
+      var body = document.body;
+      if (body) {
+        body.classList.add("cwu-win8-launching");
+        a.classList.add("cwu-tile-picked");
+      }
+      setTimeout(function () {
+        dispatchLink(resolved, label, ext);
+        setTimeout(function () {
+          if (body) body.classList.remove("cwu-win8-launching");
+          a.classList.remove("cwu-tile-picked");
+        }, 260);
+      }, 95);
+      return;
+    }
     if (dispatchLink(resolved, label, ext)) {
       e.preventDefault();
       e.stopPropagation();
@@ -85,6 +105,108 @@
 
   document.addEventListener("click", function (e) { onAnchorEvent(e, false); }, true);
   document.addEventListener("auxclick", function (e) { onAnchorEvent(e, true); }, true);
+
+  // ─── Windows 8 Metro Tile Entrance Stagger & 3D Press Tilt ───
+  var reducedMotion = false;
+  try {
+    reducedMotion = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+  } catch (_) {}
+
+  var animatedTiles = new WeakSet();
+
+  function markWin8Entrance() {
+    if (reducedMotion) return;
+    if (document.body && document.body.classList.contains("admin")) return;
+    var items = document.querySelectorAll("#navGrid .nav-item, .nav-item");
+    var idx = 0;
+    for (var i = 0; i < items.length; i++) {
+      var el = items[i];
+      if (animatedTiles.has(el)) continue;
+      animatedTiles.add(el);
+      el.style.setProperty("--cwu-tile-i", String(idx++));
+      el.classList.add("cwu-win8-in");
+    }
+    var cd = document.querySelector(".cd-card");
+    if (cd && !animatedTiles.has(cd)) {
+      animatedTiles.add(cd);
+      cd.style.setProperty("--cwu-card-delay", "190ms");
+      cd.classList.add("cwu-win8-in");
+    }
+    var wc = document.querySelector(".w-card");
+    if (wc && !animatedTiles.has(wc)) {
+      animatedTiles.add(wc);
+      wc.style.setProperty("--cwu-card-delay", "250ms");
+      wc.classList.add("cwu-win8-in");
+    }
+  }
+
+  function initWin8Animations() {
+    if (reducedMotion) return;
+    markWin8Entrance();
+    if (typeof MutationObserver === "function") {
+      var grid = document.getElementById("navGrid") || document.body || document.documentElement;
+      if (grid) {
+        var obs = new MutationObserver(markWin8Entrance);
+        obs.observe(grid, { childList: true, subtree: true });
+      }
+    }
+    // Reset launch transition cleanly when returning to page (bfcache)
+    window.addEventListener("pageshow", function () {
+      if (document.body) document.body.classList.remove("cwu-win8-launching");
+      var picked = document.querySelectorAll(".cwu-tile-picked");
+      for (var i = 0; i < picked.length; i++) picked[i].classList.remove("cwu-tile-picked");
+    });
+
+    // Live 3D corner/edge tilt on pointer press
+    var activeTile = null;
+    function applyTilt(item, clientX, clientY) {
+      var r = item.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      var nx = ((clientX - r.left) / r.width) * 2 - 1;
+      var ny = ((clientY - r.top) / r.height) * 2 - 1;
+      nx = Math.max(-1, Math.min(1, nx));
+      ny = Math.max(-1, Math.min(1, ny));
+      var dist = Math.hypot(nx, ny);
+      var transform;
+      if (dist < 0.34) {
+        transform = "perspective(600px) scale(0.95)";
+      } else {
+        var rx = (-ny * 8.5).toFixed(2);
+        var ry = (nx * 8.5).toFixed(2);
+        transform = "perspective(600px) rotateX(" + rx + "deg) rotateY(" + ry + "deg) scale(0.97)";
+      }
+      item.style.setProperty("--cwu-tilt", transform);
+    }
+    function releaseTilt() {
+      if (!activeTile) return;
+      activeTile.classList.remove("cwu-tilting");
+      activeTile.style.removeProperty("--cwu-tilt");
+      activeTile = null;
+    }
+    document.addEventListener("pointerdown", function (e) {
+      if (e.button !== 0) return;
+      if (document.body && document.body.classList.contains("admin")) return;
+      if (!e.target || !e.target.closest) return;
+      var item = e.target.closest(".nav-item");
+      if (!item) return;
+      activeTile = item;
+      item.classList.add("cwu-tilting");
+      applyTilt(item, e.clientX, e.clientY);
+    }, true);
+    document.addEventListener("pointermove", function (e) {
+      if (!activeTile) return;
+      applyTilt(activeTile, e.clientX, e.clientY);
+    }, true);
+    document.addEventListener("pointerup", releaseTilt, true);
+    document.addEventListener("pointercancel", releaseTilt, true);
+    document.addEventListener("pointerleave", releaseTilt, true);
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initWin8Animations, { once: true });
+  } else {
+    initWin8Animations();
+  }
 
   try {
     var origOpen = window.open;
