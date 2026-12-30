@@ -175,8 +175,8 @@
 
     setTimeout(function () {
       if (typeof onReady === "function") onReady();
-      setTimeout(cleanupWin8Splash, 550);
-    }, 480);
+      setTimeout(cleanupWin8Splash, 650);
+    }, 760);
   }
 
   function computeColumnSlideDelays(items, stepMs, maxMs) {
@@ -207,7 +207,7 @@
       }
     }
     if (fresh.length) {
-      computeColumnSlideDelays(fresh, 55, 320);
+      computeColumnSlideDelays(fresh, 75, 420);
       for (var j = 0; j < fresh.length; j++) {
         fresh[j].classList.add("cwu-win8-in");
       }
@@ -215,13 +215,13 @@
     var cd = document.querySelector(".cd-card");
     if (cd && !animatedTiles.has(cd)) {
       animatedTiles.add(cd);
-      cd.style.setProperty("--cwu-card-delay", "220ms");
+      cd.style.setProperty("--cwu-card-delay", "260ms");
       cd.classList.add("cwu-win8-in");
     }
     var wc = document.querySelector(".w-card");
     if (wc && !animatedTiles.has(wc)) {
       animatedTiles.add(wc);
-      wc.style.setProperty("--cwu-card-delay", "290ms");
+      wc.style.setProperty("--cwu-card-delay", "340ms");
       wc.classList.add("cwu-win8-in");
     }
   }
@@ -239,13 +239,13 @@
     for (var c = 0; c < cards.length; c++) {
       cards[c].classList.remove("cwu-win8-in", "cwu-win8-return");
     }
-    computeColumnSlideDelays(items, 50, 290);
+    computeColumnSlideDelays(items, 70, 390);
     void document.body.offsetWidth;
     for (var j = 0; j < items.length; j++) {
       items[j].classList.add("cwu-win8-return");
     }
     for (var k = 0; k < cards.length; k++) {
-      cards[k].style.setProperty("--cwu-card-delay", (200 + k * 70) + "ms");
+      cards[k].style.setProperty("--cwu-card-delay", (240 + k * 80) + "ms");
       cards[k].classList.add("cwu-win8-return");
     }
   }

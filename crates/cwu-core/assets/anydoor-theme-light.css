@@ -173,19 +173,19 @@ html.cwu-light #toast {
 }
 
 /* ─── Authentic Windows 8 Start Screen Transitions ─── */
-/* Silky non-linear exponential deceleration: smooth glide with lingering settle */
+/* Official Microsoft WinJS / Windows 8 curve: needs its true 1.0s duration to glide smoothly */
 :root {
-  --cwu-win8-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --cwu-win8-flip-ease: cubic-bezier(0.22, 0.86, 0.28, 1);
+  --cwu-win8-ease: cubic-bezier(0.1, 0.9, 0.2, 1);
+  --cwu-win8-flip-ease: cubic-bezier(0.18, 0.86, 0.24, 1);
 }
 
-/* Windows 8 Start Screen entrance: lush horizontal slide + zoom, staggered by column */
+/* Windows 8 Start Screen entrance (WinJS enterPage = 1000ms): horizontal sweep + zoom */
 @keyframes cwuWin8Enter {
   0% {
     opacity: 0;
-    transform: translate3d(110px, 0, 0) scale(0.84);
+    transform: translate3d(120px, 0, 0) scale(0.84);
   }
-  28% {
+  22% {
     opacity: 1;
   }
   100% {
@@ -194,13 +194,13 @@ html.cwu-light #toast {
   }
 }
 
-/* Returning from embedded browser back to Start Screen: unmistakable zoom-in + sweep */
+/* Returning from embedded browser back to Start Screen (1000ms smooth zoom-in + sweep) */
 @keyframes cwuWin8Return {
   0% {
     opacity: 0;
-    transform: translate3d(96px, 0, 0) scale(0.85);
+    transform: translate3d(110px, 0, 0) scale(0.85);
   }
-  28% {
+  22% {
     opacity: 1;
   }
   100% {
@@ -212,7 +212,7 @@ html.cwu-light #toast {
 @keyframes cwuWin8CardIn {
   0% {
     opacity: 0;
-    transform: translate3d(72px, 0, 0) scale(0.92);
+    transform: translate3d(84px, 0, 0) scale(0.92);
   }
   100% {
     opacity: 1;
@@ -221,12 +221,12 @@ html.cwu-light #toast {
 }
 
 .nav-item.cwu-win8-in {
-  animation: cwuWin8Enter 0.78s var(--cwu-win8-ease) backwards;
+  animation: cwuWin8Enter 1s var(--cwu-win8-ease) backwards;
   animation-delay: var(--cwu-wave-delay, 0ms);
 }
 
 .nav-item.cwu-win8-return {
-  animation: cwuWin8Return 0.76s var(--cwu-win8-ease) backwards;
+  animation: cwuWin8Return 0.96s var(--cwu-win8-ease) backwards;
   animation-delay: var(--cwu-wave-delay, 0ms);
 }
 
@@ -234,14 +234,14 @@ html.cwu-light #toast {
 .w-card.cwu-win8-in,
 .cd-card.cwu-win8-return,
 .w-card.cwu-win8-return {
-  animation: cwuWin8CardIn 0.72s var(--cwu-win8-ease) backwards;
-  animation-delay: var(--cwu-card-delay, 220ms);
+  animation: cwuWin8CardIn 0.92s var(--cwu-win8-ease) backwards;
+  animation-delay: var(--cwu-card-delay, 260ms);
 }
 
 body:not(.admin) .nav-item {
   will-change: transform, opacity;
   transition:
-    transform 0.34s var(--cwu-win8-ease),
+    transform 0.36s var(--cwu-win8-ease),
     opacity 0.28s ease;
 }
 
@@ -250,8 +250,8 @@ body:not(.admin) .nav-tile {
   overflow: hidden;
   transform-origin: center center;
   transition:
-    transform 0.3s var(--cwu-win8-ease),
-    box-shadow 0.3s var(--cwu-win8-ease),
+    transform 0.32s var(--cwu-win8-ease),
+    box-shadow 0.32s var(--cwu-win8-ease),
     filter 0.22s ease !important;
 }
 
@@ -284,18 +284,18 @@ body:not(.admin) .nav-item.cwu-tilting .nav-tile {
 
 /* When launching an app, Start Screen tiles cleanly zoom back */
 body.cwu-win8-launching:not(.admin) #navGrid {
-  transform: scale(0.91);
+  transform: scale(0.90);
   opacity: 0;
   transition:
-    transform 0.44s var(--cwu-win8-ease),
-    opacity 0.36s ease;
+    transform 0.62s var(--cwu-win8-ease),
+    opacity 0.48s ease;
 }
 
 body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked {
   opacity: 0;
 }
 
-/* Iconic Windows 8 App Launch Splash: clicked tile flips 180deg around Y while expanding to fill viewport */
+/* Iconic Windows 8 App Launch Splash: clicked tile flips 180deg around Y while expanding over 0.95s */
 .cwu-win8-splash-stage {
   position: fixed;
   inset: 0;
@@ -309,14 +309,14 @@ body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked {
   position: fixed;
   transform-style: preserve-3d;
   will-change: transform, left, top, width, height, opacity;
-  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.30);
+  box-shadow: 0 22px 60px rgba(0, 0, 0, 0.30);
   transition:
-    left 0.62s var(--cwu-win8-flip-ease),
-    top 0.62s var(--cwu-win8-flip-ease),
-    width 0.62s var(--cwu-win8-flip-ease),
-    height 0.62s var(--cwu-win8-flip-ease),
-    transform 0.64s var(--cwu-win8-flip-ease),
-    opacity 0.24s ease;
+    left 0.92s var(--cwu-win8-flip-ease),
+    top 0.92s var(--cwu-win8-flip-ease),
+    width 0.92s var(--cwu-win8-flip-ease),
+    height 0.92s var(--cwu-win8-flip-ease),
+    transform 0.95s var(--cwu-win8-flip-ease),
+    opacity 0.28s ease;
 }
 
 .cwu-win8-splash-card.is-expanded {
