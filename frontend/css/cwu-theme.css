@@ -9,8 +9,8 @@
 
 html.cwu-platform-macos {
   --cwu-font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Hiragino Sans GB", "HarmonyOS Sans SC", "MiSans", "Noto Sans SC", sans-serif;
-  /* Matches macOS 26 traffic light vertical center (~21.5px from top edge) */
-  --cwu-bar-h: 44px;
+  /* Matches native macOS Overlay traffic light vertical center (~13.5px from top edge) */
+  --cwu-bar-h: 30px;
 }
 
 html.cwu-platform-windows {
@@ -374,8 +374,9 @@ html.cwu-native-glass .theme--dark.v-application {
    aligned 44px bar, zero double seams, 120fps collapse)
    ═══════════════════════════════════════════════════════════════ */
 html.cwu-platform-macos .v-system-bar {
-  padding-left: 80px !important;
-  padding-right: 12px !important;
+  padding-left: 74px !important;
+  padding-right: 10px !important;
+  padding-bottom: 1px !important;
 }
 
 html.cwu-platform-macos .v-system-bar > .d-flex.ml-2 {
@@ -592,14 +593,14 @@ html.cwu-platform-macos .cwu-browser-bar {
 
 html.cwu-platform-macos .cwu-nav-back-btn,
 html.cwu-platform-macos .cwu-nav-icon-btn {
-  height: 28px;
-  border-radius: 8px;
+  height: 22px;
+  border-radius: 6px;
 }
 
 .cwu-nav-back-btn {
-  padding: 0 10px 0 8px;
+  padding: 0 9px 0 7px;
   gap: 4px;
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -611,7 +612,7 @@ html.cwu-platform-macos .cwu-nav-icon-btn {
 }
 
 html.cwu-platform-macos .cwu-nav-icon-btn {
-  width: 28px;
+  width: 22px;
 }
 
 .cwu-nav-back-btn .v-icon,
@@ -716,6 +717,113 @@ html.cwu-platform-macos .cwu-nav-icon-btn {
   background: rgba(255, 255, 255, 0.30);
 }
 
+/* ─── Host-Level Full-Bleed Windows 8 180° Launch & Exit 3D Flip ─── */
+.cwu-host-splash-stage {
+  position: fixed;
+  top: var(--cwu-bar-h);
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 99999;
+  pointer-events: none;
+  perspective: 1600px;
+  overflow: hidden;
+  background: rgba(15, 23, 42, 0);
+  transition: background-color 0.45s cubic-bezier(0.18, 0.86, 0.24, 1);
+}
+
+.cwu-host-splash-stage.is-scrim {
+  background: rgba(15, 23, 42, 0.26);
+}
+
+.cwu-host-splash-card {
+  position: absolute;
+  transform-style: preserve-3d;
+  will-change: transform, left, top, width, height, opacity;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.30);
+  opacity: 1;
+  transition:
+    left 0.92s cubic-bezier(0.18, 0.86, 0.24, 1),
+    top 0.92s cubic-bezier(0.18, 0.86, 0.24, 1),
+    width 0.92s cubic-bezier(0.18, 0.86, 0.24, 1),
+    height 0.92s cubic-bezier(0.18, 0.86, 0.24, 1),
+    transform 0.95s cubic-bezier(0.18, 0.86, 0.24, 1),
+    opacity 0.26s ease;
+}
+
+.cwu-host-splash-card.is-expanded {
+  transform: rotateY(180deg);
+}
+
+.cwu-host-splash-card.is-exiting {
+  opacity: 0;
+  transition:
+    left 0.72s cubic-bezier(0.18, 0.86, 0.24, 1),
+    top 0.72s cubic-bezier(0.18, 0.86, 0.24, 1),
+    width 0.72s cubic-bezier(0.18, 0.86, 0.24, 1),
+    height 0.72s cubic-bezier(0.18, 0.86, 0.24, 1),
+    transform 0.74s cubic-bezier(0.18, 0.86, 0.24, 1),
+    opacity 0.32s ease 0.38s;
+}
+
+.cwu-host-splash-face {
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  color: #ffffff;
+  overflow: hidden;
+  padding: 12px;
+}
+
+.cwu-host-splash-front svg {
+  width: 28px;
+  height: 28px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.cwu-host-splash-front-label {
+  font-size: 13px;
+  font-weight: 500;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 92%;
+}
+
+.cwu-host-splash-back {
+  transform: rotateY(180deg);
+  gap: 16px;
+}
+
+.cwu-host-splash-back svg {
+  width: 72px;
+  height: 72px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0.95;
+}
+
+.cwu-host-splash-title {
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .v-main,
   .v-navigation-drawer,
@@ -724,5 +832,8 @@ html.cwu-platform-macos .cwu-nav-icon-btn {
   .cwu-nav-back-btn,
   .cwu-nav-icon-btn {
     transition: none !important;
+  }
+  .cwu-host-splash-stage {
+    display: none !important;
   }
 }

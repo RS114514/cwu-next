@@ -373,7 +373,7 @@ pub const EMBEDDED_BROWSER_LABEL: &str = "embedded-browser";
 
 fn embedded_bar_height() -> f64 {
     if cfg!(target_os = "macos") {
-        44.0
+        30.0
     } else {
         32.0
     }

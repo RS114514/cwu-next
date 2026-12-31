@@ -154,11 +154,13 @@ fn main() {
 
             #[cfg(target_os = "macos")]
             {
+                // Note: Tauri v2 `unstable` feature (needed for child WebViews) ignores
+                // `traffic_light_position` (#14072), keeping macOS traffic lights at their
+                // native center_y ≈ 13.5px; our CSS `--cwu-bar-h: 30px` aligns to that center.
                 builder = builder
                     .decorations(true)
                     .title_bar_style(tauri::TitleBarStyle::Overlay)
                     .hidden_title(true)
-                    .traffic_light_position(tauri::LogicalPosition::new(16.0, 27.5))
                     .shadow(true);
             }
             #[cfg(target_os = "windows")]

@@ -375,7 +375,7 @@
         "</div>";
       overlay.querySelector('[data-act="close"]').addEventListener("click", function (ev) {
         ev.stopPropagation();
-        window.ipcRenderer.send("browser.close");
+        closeBrowserWithWin8Exit();
       });
       overlay.querySelector('[data-act="reload"]').addEventListener("click", function (ev) {
         ev.stopPropagation();
@@ -400,6 +400,164 @@
     }
   }
 
+  // ─── Host-Level Full-Bleed Windows 8 Launch & Exit 3D Flip Transitions ───
+  let lastWin8Launch = null;
+  let activeHostStage = null;
+  let hostSplashTimer = null;
+
+  function clearHostSplash() {
+    if (hostSplashTimer) {
+      clearTimeout(hostSplashTimer);
+      hostSplashTimer = null;
+    }
+    if (activeHostStage && activeHostStage.parentNode) {
+      activeHostStage.parentNode.removeChild(activeHostStage);
+    }
+    activeHostStage = null;
+  }
+
+  function postToAnydoorFrames(msg) {
+    const frames = document.querySelectorAll("iframe.ad-frame, iframe.subj-frame");
+    for (let i = 0; i < frames.length; i++) {
+      try {
+        if (frames[i].contentWindow) {
+          frames[i].contentWindow.postMessage(msg, "*");
+        }
+      } catch (_) {}
+    }
+  }
+
+  function getBarHeightPx() {
+    const bar = document.querySelector(".v-system-bar");
+    if (bar) {
+      const h = bar.getBoundingClientRect().height;
+      if (h > 0) return h;
+    }
+    return window.cwuPlatform === "macos" ? 30 : 32;
+  }
+
+  function buildHostSplashDom(info, startExpanded) {
+    clearHostSplash();
+    const stage = document.createElement("div");
+    stage.className = "cwu-host-splash-stage" + (startExpanded ? " is-scrim" : "");
+    const card = document.createElement("div");
+    card.className = "cwu-host-splash-card" + (startExpanded ? " is-expanded" : "");
+
+    if (startExpanded) {
+      card.style.left = "0px";
+      card.style.top = "0px";
+      card.style.width = "100%";
+      card.style.height = "100%";
+    } else {
+      card.style.left = info.left + "px";
+      card.style.top = info.top + "px";
+      card.style.width = info.width + "px";
+      card.style.height = info.height + "px";
+    }
+
+    const front = document.createElement("div");
+    front.className = "cwu-host-splash-face cwu-host-splash-front";
+    front.style.background = info.bg || "#1266bb";
+    if (info.svg) {
+      front.innerHTML = info.svg;
+    }
+    const frontLbl = document.createElement("div");
+    frontLbl.className = "cwu-host-splash-front-label";
+    frontLbl.textContent = info.title || "";
+    front.appendChild(frontLbl);
+
+    const back = document.createElement("div");
+    back.className = "cwu-host-splash-face cwu-host-splash-back";
+    back.style.background = info.bg || "#1266bb";
+    if (info.svg) {
+      back.innerHTML = info.svg;
+    }
+    const backTitle = document.createElement("div");
+    backTitle.className = "cwu-host-splash-title";
+    backTitle.textContent = info.title || "";
+    back.appendChild(backTitle);
+
+    card.appendChild(front);
+    card.appendChild(back);
+    stage.appendChild(card);
+    document.body.appendChild(stage);
+    activeHostStage = stage;
+    return { stage, card };
+  }
+
+  function startWin8HostLaunch(payload, sourceWin) {
+    const reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    const url = String(payload.url || "");
+    const title = String(payload.title || "");
+    if (!url) return;
+    if (reduced) {
+      window.ipcRenderer.send("webview.open", { url: url, title: title });
+      return;
+    }
+
+    const barH = getBarHeightPx();
+    let frameRect = { left: 0, top: barH };
+    const frames = document.querySelectorAll("iframe.ad-frame, iframe.subj-frame");
+    for (let i = 0; i < frames.length; i++) {
+      if (frames[i].contentWindow === sourceWin) {
+        frameRect = frames[i].getBoundingClientRect();
+        break;
+      }
+    }
+    const r = payload.rect || {};
+    const info = {
+      left: Math.round(frameRect.left + (Number(r.left) || 0)),
+      top: Math.round(frameRect.top - barH + (Number(r.top) || 0)),
+      width: Math.max(40, Math.round(Number(r.width) || 140)),
+      height: Math.max(40, Math.round(Number(r.height) || 80)),
+      bg: String(payload.bg || "#1266bb"),
+      svg: String(payload.svg || ""),
+      title: title,
+    };
+    lastWin8Launch = info;
+
+    const { stage, card } = buildHostSplashDom(info, false);
+    requestAnimationFrame(function () {
+      requestAnimationFrame(function () {
+        if (activeHostStage !== stage) return;
+        stage.classList.add("is-scrim");
+        card.style.left = "0px";
+        card.style.top = "0px";
+        card.style.width = "100%";
+        card.style.height = "100%";
+        card.classList.add("is-expanded");
+      });
+    });
+
+    // Open native child WebView right as the full-bleed flip finishes (exact same bounds -> zero flash)
+    hostSplashTimer = setTimeout(function () {
+      window.ipcRenderer.send("webview.open", { url: url, title: title });
+      hostSplashTimer = setTimeout(function () {
+        clearHostSplash();
+        postToAnydoorFrames({ type: "cwu:win8-cleanup" });
+      }, 480);
+    }, 820);
+  }
+
+  let pendingExitAnim = false;
+  function closeBrowserWithWin8Exit() {
+    const reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    if (!reduced && lastWin8Launch) {
+      pendingExitAnim = true;
+      // Mount full-bleed splash BEHIND the closing child WebView so there is zero flash frame
+      buildHostSplashDom(lastWin8Launch, true);
+    }
+    window.ipcRenderer.send("browser.close");
+  }
+
+  window.addEventListener("message", function (ev) {
+    const d = ev && ev.data;
+    if (!d || typeof d !== "object") return;
+    if (d.type === "cwu:win8-launch" && d.url) {
+      startWin8HostLaunch(d, ev.source);
+    }
+  });
+
   window.ipcRenderer.on("browser.state", function (_evt, payload) {
     if (!payload || typeof payload !== "object") return;
     const wasOpen = !!browserState.open;
@@ -411,20 +569,30 @@
     };
     renderBrowserBar();
     if (wasOpen && !nextOpen) {
-      const notifyClosed = function () {
-        const frames = document.querySelectorAll("iframe.ad-frame, iframe.subj-frame");
-        for (let i = 0; i < frames.length; i++) {
-          try {
-            if (frames[i].contentWindow) {
-              frames[i].contentWindow.postMessage({ type: "cwu:browser-closed" }, "*");
-            }
-          } catch (_) {}
-        }
-      };
-      // Wait for native child WebView to finish detaching so the return transition isn't hidden behind it
+      const stage = activeHostStage;
+      const card = stage ? stage.querySelector(".cwu-host-splash-card") : null;
+      const info = lastWin8Launch;
+      const doExit = pendingExitAnim && stage && card && info;
+      pendingExitAnim = false;
+
+      // Wait one frame for native child WebView to detach, then reverse-flip smoothly & slide tiles back
       setTimeout(function () {
-        requestAnimationFrame(notifyClosed);
-      }, 45);
+        requestAnimationFrame(function () {
+          postToAnydoorFrames({ type: "cwu:browser-closed" });
+          if (doExit) {
+            stage.classList.remove("is-scrim");
+            card.classList.add("is-exiting");
+            card.classList.remove("is-expanded");
+            card.style.left = info.left + "px";
+            card.style.top = info.top + "px";
+            card.style.width = info.width + "px";
+            card.style.height = info.height + "px";
+            hostSplashTimer = setTimeout(clearHostSplash, 760);
+          } else {
+            clearHostSplash();
+          }
+        });
+      }, 40);
     }
   });
 
