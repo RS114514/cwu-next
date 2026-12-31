@@ -128,6 +128,7 @@ jobs:
         shell: bash
         env:
           CWU_DISPLAY_VERSION: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}
+          APPLE_SIGNING_IDENTITY: "-"
         run: tauri build --target ${{ matrix.target }} --bundles dmg
 
       - name: Collect normalized macOS artifact
