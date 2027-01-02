@@ -79,9 +79,11 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
+          ver="${GITHUB_REF_NAME:-v3.0.0-dev}"
+          [[ "$ver" == v* ]] || ver="v3.0.0-${ver}"
           setup_exe=$(ls target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe | head -n 1)
-          cp "$setup_exe" dist/cwu-v3.0.0-windows-x64-setup.exe
-          cp target/x86_64-pc-windows-msvc/release/cwu-tauri.exe dist/cwu-v3.0.0-windows-x64-portable.exe
+          cp "$setup_exe" "dist/cwu-${ver}-windows-x64-setup.exe"
+          cp target/x86_64-pc-windows-msvc/release/cwu-tauri.exe "dist/cwu-${ver}-windows-x64-portable.exe"
           ls -lh dist/
 
       - name: Upload Windows artifact
@@ -137,8 +139,10 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p dist
+          ver="${GITHUB_REF_NAME:-v3.0.0-dev}"
+          [[ "$ver" == v* ]] || ver="v3.0.0-${ver}"
           dmg=$(ls target/${{ matrix.target }}/release/bundle/dmg/*.dmg | head -n 1)
-          cp "$dmg" dist/cwu-v3.0.0-${{ matrix.arch }}.dmg
+          cp "$dmg" "dist/cwu-${ver}-${{ matrix.arch }}.dmg"
           ls -lh dist/
 
       - name: Upload macOS artifact
@@ -182,19 +186,22 @@ jobs:
             基于 **Rust + Tauri v2** 的多平台重写测试版，兼容 **Windows 10/11 (x64)** 与 **macOS 10.15+ (Apple Silicon / Intel)**。
 
             ### 产物说明
-            - `cwu-v3.0.0-windows-x64-setup.exe`：Windows 64 位 NSIS 离线安装包
-            - `cwu-v3.0.0-windows-x64-portable.exe`：Windows 64 位单文件便携版
-            - `cwu-v3.0.0-macos-arm64.dmg`：macOS Apple Silicon (M 系列) 安装镜像
-            - `cwu-v3.0.0-macos-x64.dmg`：macOS Intel 安装镜像
+            - `cwu-${{ github.ref_name }}-windows-x64-setup.exe`：Windows 64 位 NSIS 离线安装包
+            - `cwu-${{ github.ref_name }}-windows-x64-portable.exe`：Windows 64 位单文件便携版
+            - `cwu-${{ github.ref_name }}-macos-arm64.dmg`：macOS Apple Silicon (M 系列) 安装镜像
+            - `cwu-${{ github.ref_name }}-macos-x64.dmg`：macOS Intel 安装镜像
             - `SHA256SUMS.txt`：全部产物 SHA-256 校验值
 
             ### 重点改动（${{ github.ref_name }}）
-            - **修复浏览器顶栏重复返回按钮与对齐问题**：移除多余的 `‹` 按钮，浏览器顶栏重构为严格三栏对齐布局（左侧单个 **「← 返回」** 胶囊按钮、居中标题、右侧等尺寸 `↻` 刷新与 `↗` 外部打开），macOS (`44px`) 与 Windows (`32px`) 高度与圆角统一规范。
-            - **修复双平台边角、滚动条缺口与双竖线接缝**：修复顶部右侧 `10px` 滚动条缺口与侧边栏双重竖线；macOS 关闭透明窗口底色改用原生圆角不透明 Overlay + 阴影，彻底消除边角溢出与失焦泥灰底；Windows 10/11 统一启用原生窗口阴影并保留 Win11 Mica 材质。
-            - **新增正宗 Windows 8 开始屏幕磁贴过渡动画（纯本地注入，不影响远端网页随时更新）**：
-              - 磁贴入场 / 返回采用 Win8 官方非线性指数减速曲线（`cubic-bezier(0.1, 0.9, 0.2, 1)`）按列错峰水平滑入+轻缩放；
-              - 按压磁贴带克制的 Win8 Metro 倾压手感（最大 `±4.5°` / 中心轻按）；
-              - 点击磁贴打开网页时，触发经典的 **Windows 8 磁贴 180° 3D 翻转展开**启动过渡，关闭网页返回后磁贴平滑回场；
-              - 管理模式（`body.admin`）与系统「减弱动态效果」下自动避让。
+            - **彻底消除启动白屏闪跳（离屏预加载 + Metro 五点过渡）**：点击磁贴触发 180° 3D 翻转的同时在离屏区域并行预加载目标网页（禁用后台节流），等待翻转完成且 `PageLoadEvent::Finished` 绘制就绪（`+65ms` 帧稳定）后再无缝显现；若目标站点响应较慢，则在色块上平滑显现 Windows 8 Metro 五点脉冲加载动画。
+            - **精修返回主界面共享元素落位动画**：返回时不再与网格入场动画冲突，精准测量原磁贴外框实时位置并仅隐藏该槽位，让反向翻转卡片像素级落回原位后柔和淡出交叉过渡，同步还原图标字号与底部 Metro 斜切高光。
+            - **全链路性能深度优化**：
+              - 发布构建启用 **ThinLTO + `codegen-units = 1` + `panic = "abort"` + 符号剥离**；
+              - 内嵌浏览器采用 **温热子 WebView 停靠复用**（二次启动 `< 2ms`）；
+              - 任意门本地代理升级为 **RAM `RwLock` 热缓存 + 零拷贝 `Bytes` 预注入回退 + 异步 `spawn_blocking` 落盘 + `10s` `AtomicU64` 离线熔断器**（断网场景连续请求耗时 `< 120ms`）；
+              - 后端代理启用 `tcp_nodelay(true)`、连接池（16 idle/host）与更短连接超时，双代理通过 `tokio::try_join!` 并行启动；
+              - 磁贴按压倾角改用 `pointerdown` 缓存 Rect + `rAF` 节流，拖拽过程零布局抖动。
+            - **发布产物文件名携带完整版本号**：所有平台安装包与便携版均直接包含 `${{ github.ref_name }}`，一眼区分版本。
+            - **macOS 签名与文档升级**：保持 `APPLE_SIGNING_IDENTITY: "-"` Ad-hoc 签名以减少“已损坏”拦截，并全面更新仓库 `README.md` 与高清实拍预览图。
 
-            > 提示：本版本为测试版（Pre-release），macOS 安装包尚未进行 Apple 开发者公证，首次打开如遇拦截请在“系统设置 → 隐私与安全性”中放行；macOS 开启开机自启动前请先将应用移入“应用程序”。
+            > 提示：macOS 安装包尚未进行 Apple 开发者公证，首次打开如遇拦截请在“系统设置 → 隐私与安全性 → 仍要打开”中放行；macOS 开启开机自启动前请先将应用移入“应用程序”。

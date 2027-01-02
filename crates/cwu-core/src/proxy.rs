@@ -192,6 +192,9 @@ pub async fn start_api_proxy(upstream_api_url: impl Into<String>) -> std::io::Re
     let upstream = upstream_api_url.into();
     let client = Client::builder()
         .no_proxy()
+        .tcp_nodelay(true)
+        .pool_max_idle_per_host(16)
+        .connect_timeout(Duration::from_millis(1200))
         .timeout(Duration::from_secs(30))
         .build()
         .expect("failed to build proxy HTTP client");

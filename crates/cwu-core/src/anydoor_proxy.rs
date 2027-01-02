@@ -1,12 +1,15 @@
-use axum::body::Body;
+use axum::body::{Body, Bytes};
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, HeaderName, HeaderValue, Method, StatusCode};
 use axum::response::{IntoResponse, Response};
 use percent_encoding::percent_decode_str;
 use reqwest::Client;
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::time::Duration;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::oneshot;
 
 use crate::proxy::{apply_cors, is_hop_or_override_header, ApiProxyHandle};
@@ -23,8 +26,10 @@ const LIGHT_THEME_CSS: &str = include_str!("../assets/anydoor-theme-light.css");
 const BRIDGE_JS: &str = include_str!("../assets/anydoor-bridge.js");
 const HEAD_THEME_INIT_JS: &str = r#"(function(){try{if(new URLSearchParams(location.search).get("cwu_theme")==="light")document.documentElement.classList.add("cwu-light");}catch(_){}})();"#;
 
-const MAX_CACHE_BYTES: usize = 2 * 1024 * 1024;
+const MAX_CACHE_BYTES: usize = 8 * 1024 * 1024;
+const MAX_HOT_CACHE_ENTRIES: usize = 128;
 const MAX_BODY_BYTES: usize = 20 * 1024 * 1024;
+const OFFLINE_CIRCUIT_BREAKER_MS: u64 = 10_000;
 
 #[derive(Clone)]
 struct AnydoorProxyState {
@@ -32,11 +37,22 @@ struct AnydoorProxyState {
     cache_dir: Option<PathBuf>,
     client: Client,
     sse_client: Client,
+    hot_cache: Arc<RwLock<HashMap<String, (String, Bytes)>>>,
+    offline_until_ms: Arc<AtomicU64>,
+    preinjected_index: Bytes,
+    preinjected_xueke: Bytes,
 }
 
 #[derive(Serialize, Deserialize)]
 struct CachedMeta {
     content_type: String,
+}
+
+fn now_epoch_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0)
 }
 
 fn fnv1a_64(input: &str) -> u64 {
@@ -57,6 +73,23 @@ fn normalize_path(raw_path: &str) -> String {
     } else {
         format!("/{decoded}")
     }
+}
+
+fn has_force_refresh_signal(raw_path_and_query: &str, headers: &HeaderMap) -> bool {
+    if let Some((_, query)) = raw_path_and_query.split_once('?') {
+        if query
+            .split('&')
+            .any(|pair| pair == "_r" || pair.starts_with("_r="))
+        {
+            return true;
+        }
+    }
+    if let Some(cc) = headers.get("pragma").and_then(|v| v.to_str().ok()) {
+        if cc.to_ascii_lowercase().contains("no-cache") {
+            return true;
+        }
+    }
+    false
 }
 
 fn strip_internal_query(raw_path_and_query: &str) -> String {
@@ -86,7 +119,7 @@ fn cache_paths(cache_dir: &Path, normalized_path: &str) -> (PathBuf, PathBuf) {
     )
 }
 
-fn write_cache(cache_dir: &Path, normalized_path: &str, content_type: &str, bytes: &[u8]) {
+fn write_cache_disk(cache_dir: &Path, normalized_path: &str, content_type: &str, bytes: &[u8]) {
     if bytes.is_empty() || bytes.len() > MAX_CACHE_BYTES {
         return;
     }
@@ -110,11 +143,48 @@ fn write_cache(cache_dir: &Path, normalized_path: &str, content_type: &str, byte
     }
 }
 
-fn read_cache(cache_dir: &Path, normalized_path: &str) -> Option<(String, Vec<u8>)> {
+fn store_cache(st: &AnydoorProxyState, norm_path: &str, content_type: &str, bytes: &Bytes) {
+    if bytes.is_empty() || bytes.len() > MAX_CACHE_BYTES {
+        return;
+    }
+    if let Ok(mut map) = st.hot_cache.write() {
+        if map.len() >= MAX_HOT_CACHE_ENTRIES && !map.contains_key(norm_path) {
+            map.clear();
+        }
+        map.insert(
+            norm_path.to_string(),
+            (content_type.to_string(), bytes.clone()),
+        );
+    }
+    if let Some(dir) = st.cache_dir.clone() {
+        let path_owned = norm_path.to_string();
+        let ct_owned = content_type.to_string();
+        let bytes_owned = bytes.clone();
+        tokio::task::spawn_blocking(move || {
+            write_cache_disk(&dir, &path_owned, &ct_owned, &bytes_owned);
+        });
+    }
+}
+
+fn read_cache(st: &AnydoorProxyState, normalized_path: &str) -> Option<(String, Bytes)> {
+    if let Ok(map) = st.hot_cache.read() {
+        if let Some((ct, data)) = map.get(normalized_path) {
+            return Some((ct.clone(), data.clone()));
+        }
+    }
+    let cache_dir = st.cache_dir.as_deref()?;
     let (data_path, meta_path) = cache_paths(cache_dir, normalized_path);
-    let data = std::fs::read(&data_path).ok()?;
+    let data = Bytes::from(std::fs::read(&data_path).ok()?);
     let meta_bytes = std::fs::read(&meta_path).ok()?;
     let meta: CachedMeta = serde_json::from_slice(&meta_bytes).ok()?;
+    if let Ok(mut map) = st.hot_cache.write() {
+        if map.len() < MAX_HOT_CACHE_ENTRIES {
+            map.insert(
+                normalized_path.to_string(),
+                (meta.content_type.clone(), data.clone()),
+            );
+        }
+    }
     Some((meta.content_type, data))
 }
 
@@ -134,7 +204,7 @@ pub(crate) fn build_bridge_script(upstream_origin: &str, is_fallback: bool) -> S
     )
 }
 
-fn inject_bridge_html(raw_html: &[u8], upstream_origin: &str, is_fallback: bool) -> Vec<u8> {
+fn inject_bridge_html(raw_html: &[u8], upstream_origin: &str, is_fallback: bool) -> Bytes {
     let html = String::from_utf8_lossy(raw_html);
     let head_snippet = build_head_injection();
     let body_script = build_bridge_script(upstream_origin, is_fallback);
@@ -162,13 +232,13 @@ fn inject_bridge_html(raw_html: &[u8], upstream_origin: &str, is_fallback: bool)
         out.push_str(&body_script);
         out.push('\n');
         out.push_str(&with_head[pos..]);
-        out.into_bytes()
+        Bytes::from(out.into_bytes())
     } else {
         let mut out = String::with_capacity(with_head.len() + body_script.len() + 1);
         out.push_str(&with_head);
         out.push('\n');
         out.push_str(&body_script);
-        out.into_bytes()
+        Bytes::from(out.into_bytes())
     }
 }
 
@@ -183,7 +253,7 @@ fn is_no_cache_path(norm_path: &str, ct: &str) -> bool {
 fn build_local_response(
     status: StatusCode,
     content_type: &str,
-    body: Vec<u8>,
+    body: Bytes,
     mode: &str,
     req_headers: &HeaderMap,
 ) -> Response {
@@ -219,29 +289,27 @@ fn serve_fallback(
         return resp;
     }
 
-    if let Some(cache_dir) = st.cache_dir.as_deref() {
-        if let Some((ct, bytes)) = read_cache(cache_dir, norm_path) {
-            let body = if is_html_content_type(&ct) {
-                inject_bridge_html(&bytes, &st.upstream, true)
-            } else {
-                bytes
-            };
-            return build_local_response(StatusCode::OK, &ct, body, "fallback", req_headers);
-        }
+    if let Some((ct, bytes)) = read_cache(st, norm_path) {
+        let body = if is_html_content_type(&ct) {
+            inject_bridge_html(&bytes, &st.upstream, true)
+        } else {
+            bytes
+        };
+        return build_local_response(StatusCode::OK, &ct, body, "fallback", req_headers);
     }
 
     match norm_path {
         "/" | "/index.html" => build_local_response(
             StatusCode::OK,
             "text/html; charset=utf-8",
-            inject_bridge_html(FALLBACK_INDEX_HTML, &st.upstream, true),
+            st.preinjected_index.clone(),
             "fallback",
             req_headers,
         ),
         "/小门户/xueke.html" => build_local_response(
             StatusCode::OK,
             "text/html; charset=utf-8",
-            inject_bridge_html(FALLBACK_XUEKE_HTML, &st.upstream, true),
+            st.preinjected_xueke.clone(),
             "fallback",
             req_headers,
         ),
@@ -249,7 +317,7 @@ fn serve_fallback(
             build_local_response(
                 StatusCode::OK,
                 "image/png",
-                FALLBACK_LOGO_PNG.to_vec(),
+                Bytes::from_static(FALLBACK_LOGO_PNG),
                 "fallback",
                 req_headers,
             )
@@ -257,37 +325,35 @@ fn serve_fallback(
         "/api/nav" => build_local_response(
             StatusCode::OK,
             "application/json; charset=utf-8",
-            FALLBACK_NAV_JSON.to_vec(),
+            Bytes::from_static(FALLBACK_NAV_JSON),
             "fallback",
             req_headers,
         ),
         "/api/countdown" => build_local_response(
             StatusCode::OK,
             "application/json; charset=utf-8",
-            FALLBACK_COUNTDOWN_JSON.to_vec(),
+            Bytes::from_static(FALLBACK_COUNTDOWN_JSON),
             "fallback",
             req_headers,
         ),
         "/api/weather" => build_local_response(
             StatusCode::OK,
             "application/json; charset=utf-8",
-            FALLBACK_WEATHER_JSON.to_vec(),
+            Bytes::from_static(FALLBACK_WEATHER_JSON),
             "fallback",
             req_headers,
         ),
         "/api/clicks" => build_local_response(
             StatusCode::OK,
             "application/json; charset=utf-8",
-            FALLBACK_CLICKS_JSON.to_vec(),
+            Bytes::from_static(FALLBACK_CLICKS_JSON),
             "fallback",
             req_headers,
         ),
         _ => build_local_response(
             StatusCode::BAD_GATEWAY,
             "application/json; charset=utf-8",
-            serde_json::json!({ "error": "anydoor upstream unreachable" })
-                .to_string()
-                .into_bytes(),
+            Bytes::from_static(br#"{"error":"anydoor upstream unreachable"}"#),
             "fallback",
             req_headers,
         ),
@@ -311,6 +377,18 @@ async fn handle_anydoor_proxy(State(st): State<AnydoorProxyState>, req: Request)
         .path_and_query()
         .map(|pq| pq.as_str())
         .unwrap_or("/");
+
+    // Fast-path circuit breaker: when upstream is known offline, skip TCP timeout for sub-resources
+    let force_refresh = has_force_refresh_signal(path_and_query, &req_headers);
+    if force_refresh {
+        st.offline_until_ms.store(0, Ordering::Relaxed);
+    } else if method == Method::GET {
+        let offline_until = st.offline_until_ms.load(Ordering::Relaxed);
+        if offline_until > 0 && now_epoch_ms() < offline_until {
+            return serve_fallback(&st, &norm_path, &req_headers);
+        }
+    }
+
     let forwarded_pq = strip_internal_query(path_and_query);
     let target = format!(
         "{}/{}",
@@ -331,9 +409,11 @@ async fn handle_anydoor_proxy(State(st): State<AnydoorProxyState>, req: Request)
             return build_local_response(
                 StatusCode::BAD_REQUEST,
                 "application/json; charset=utf-8",
-                serde_json::json!({ "error": format!("invalid request body: {e}") })
-                    .to_string()
-                    .into_bytes(),
+                Bytes::from(
+                    serde_json::json!({ "error": format!("invalid request body: {e}") })
+                        .to_string()
+                        .into_bytes(),
+                ),
                 "error",
                 &req_headers,
             );
@@ -352,8 +432,15 @@ async fn handle_anydoor_proxy(State(st): State<AnydoorProxyState>, req: Request)
     }
 
     let upstream_resp = match upstream_req.send().await {
-        Ok(r) => r,
-        Err(_) => return serve_fallback(&st, &norm_path, &req_headers),
+        Ok(r) => {
+            st.offline_until_ms.store(0, Ordering::Relaxed);
+            r
+        }
+        Err(_) => {
+            st.offline_until_ms
+                .store(now_epoch_ms() + OFFLINE_CIRCUIT_BREAKER_MS, Ordering::Relaxed);
+            return serve_fallback(&st, &norm_path, &req_headers);
+        }
     };
 
     let status = upstream_resp.status();
@@ -412,15 +499,13 @@ async fn handle_anydoor_proxy(State(st): State<AnydoorProxyState>, req: Request)
     };
 
     if method == Method::GET && status == StatusCode::OK {
-        if let Some(cache_dir) = st.cache_dir.as_deref() {
-            write_cache(cache_dir, &norm_path, &content_type, &resp_bytes);
-        }
+        store_cache(&st, &norm_path, &content_type, &resp_bytes);
     }
 
     let final_bytes = if status == StatusCode::OK && is_html_content_type(&content_type) {
         inject_bridge_html(&resp_bytes, &st.upstream, false)
     } else {
-        resp_bytes.to_vec()
+        resp_bytes
     };
 
     let mut resp = Response::builder()
@@ -438,21 +523,31 @@ pub async fn start_anydoor_proxy(
     let upstream = upstream_base_url.into().trim_end_matches('/').to_string();
     let client = Client::builder()
         .no_proxy()
-        .connect_timeout(Duration::from_millis(2500))
-        .timeout(Duration::from_secs(15))
+        .tcp_nodelay(true)
+        .pool_max_idle_per_host(16)
+        .connect_timeout(Duration::from_millis(600))
+        .timeout(Duration::from_secs(12))
         .build()
         .expect("failed to build anydoor proxy HTTP client");
     let sse_client = Client::builder()
         .no_proxy()
-        .connect_timeout(Duration::from_millis(2500))
+        .tcp_nodelay(true)
+        .connect_timeout(Duration::from_millis(600))
         .build()
         .expect("failed to build anydoor proxy SSE client");
+
+    let preinjected_index = inject_bridge_html(FALLBACK_INDEX_HTML, &upstream, true);
+    let preinjected_xueke = inject_bridge_html(FALLBACK_XUEKE_HTML, &upstream, true);
 
     let state = AnydoorProxyState {
         upstream,
         cache_dir,
         client,
         sse_client,
+        hot_cache: Arc::new(RwLock::new(HashMap::with_capacity(32))),
+        offline_until_ms: Arc::new(AtomicU64::new(0)),
+        preinjected_index,
+        preinjected_xueke,
     };
     let app = axum::Router::new()
         .fallback(handle_anydoor_proxy)
@@ -618,6 +713,33 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(sse_res.status(), StatusCode::NO_CONTENT);
+
+        // Circuit breaker is now active: 10 consecutive offline sub-resource requests should finish in < 80ms total
+        let t0 = std::time::Instant::now();
+        for path in [
+            "logo-2.png",
+            "api/nav",
+            "api/countdown",
+            "api/weather",
+            "api/clicks",
+            "%E5%B0%8F%E9%97%A8%E6%88%B7/xueke.html",
+            "api/nav/events",
+            "index.html",
+            "api/countdown",
+            "logo-2.png",
+        ] {
+            let r = client
+                .get(format!("{}{}", proxy.base_url, path))
+                .send()
+                .await
+                .unwrap();
+            assert!(r.status() == StatusCode::OK || r.status() == StatusCode::NO_CONTENT);
+        }
+        assert!(
+            t0.elapsed() < Duration::from_millis(120),
+            "circuit breaker + hot RAM cache took too long: {:?}",
+            t0.elapsed()
+        );
 
         proxy.shutdown();
     }

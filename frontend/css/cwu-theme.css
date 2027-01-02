@@ -739,16 +739,18 @@ html.cwu-platform-macos .cwu-nav-icon-btn {
 .cwu-host-splash-card {
   position: absolute;
   transform-style: preserve-3d;
-  will-change: transform, left, top, width, height, opacity;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.30);
+  -webkit-transform-style: preserve-3d;
+  /* Never put opacity in will-change here: it flattens preserve-3d and hides the back face in Chromium/WebView2 */
+  will-change: transform, left, top, width, height;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
   opacity: 1;
   transition:
-    left 0.92s cubic-bezier(0.18, 0.86, 0.24, 1),
-    top 0.92s cubic-bezier(0.18, 0.86, 0.24, 1),
-    width 0.92s cubic-bezier(0.18, 0.86, 0.24, 1),
-    height 0.92s cubic-bezier(0.18, 0.86, 0.24, 1),
-    transform 0.95s cubic-bezier(0.18, 0.86, 0.24, 1),
-    opacity 0.26s ease;
+    left 0.84s cubic-bezier(0.18, 0.86, 0.24, 1),
+    top 0.84s cubic-bezier(0.18, 0.86, 0.24, 1),
+    width 0.84s cubic-bezier(0.18, 0.86, 0.24, 1),
+    height 0.84s cubic-bezier(0.18, 0.86, 0.24, 1),
+    transform 0.86s cubic-bezier(0.18, 0.86, 0.24, 1),
+    opacity 0.14s ease;
 }
 
 .cwu-host-splash-card.is-expanded {
@@ -756,14 +758,19 @@ html.cwu-platform-macos .cwu-nav-icon-btn {
 }
 
 .cwu-host-splash-card.is-exiting {
-  opacity: 0;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.20);
   transition:
-    left 0.72s cubic-bezier(0.18, 0.86, 0.24, 1),
-    top 0.72s cubic-bezier(0.18, 0.86, 0.24, 1),
-    width 0.72s cubic-bezier(0.18, 0.86, 0.24, 1),
-    height 0.72s cubic-bezier(0.18, 0.86, 0.24, 1),
-    transform 0.74s cubic-bezier(0.18, 0.86, 0.24, 1),
-    opacity 0.32s ease 0.38s;
+    left 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+    top 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+    width 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+    height 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.62s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.56s ease,
+    opacity 0.14s ease;
+}
+
+.cwu-host-splash-card.is-landed {
+  opacity: 0;
 }
 
 .cwu-host-splash-face {
@@ -775,24 +782,28 @@ html.cwu-platform-macos .cwu-nav-icon-btn {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 8px;
   color: #ffffff;
   overflow: hidden;
-  padding: 12px;
+  padding: 10px 12px;
+}
+
+.cwu-host-splash-front {
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.16);
 }
 
 .cwu-host-splash-front svg {
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   stroke: currentColor;
   fill: none;
-  stroke-width: 1.9;
+  stroke-width: 1.45;
   stroke-linecap: round;
   stroke-linejoin: round;
 }
 
 .cwu-host-splash-front-label {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 500;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
   white-space: nowrap;
@@ -822,6 +833,49 @@ html.cwu-platform-macos .cwu-nav-icon-btn {
   font-weight: 600;
   letter-spacing: 1px;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
+}
+
+/* Subtle Windows 8 Metro 5-dot progress indicator (appears only if page is still loading after flip) */
+.cwu-host-splash-dots {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 10px;
+  margin-top: 6px;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+
+.cwu-host-splash-stage.is-loading .cwu-host-splash-dots {
+  opacity: 1;
+}
+
+.cwu-host-splash-dots span {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  animation: cwuWin8DotPulse 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.cwu-host-splash-dots span:nth-child(2) { animation-delay: 0.14s; }
+.cwu-host-splash-dots span:nth-child(3) { animation-delay: 0.28s; }
+.cwu-host-splash-dots span:nth-child(4) { animation-delay: 0.42s; }
+.cwu-host-splash-dots span:nth-child(5) { animation-delay: 0.56s; }
+
+@keyframes cwuWin8DotPulse {
+  0%, 75%, 100% {
+    opacity: 0.25;
+    transform: translateX(-6px) scale(0.75);
+  }
+  30% {
+    opacity: 1;
+    transform: translateX(0) scale(1.1);
+  }
+  55% {
+    opacity: 0.65;
+    transform: translateX(6px) scale(0.9);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -50,19 +50,18 @@ fn main() {
     let anydoor_base_url = config_store.get().effective_anydoor_base_url();
     let auto_wallpaper = config_store.get().auto_change_wallpaper;
 
-    let proxy = rt
-        .block_on(start_api_proxy(&api_url))
-        .expect("failed to start local API proxy");
+    let cache_dir = data_dir.join("anydoor_cache");
+    let (proxy, anydoor_proxy) = rt
+        .block_on(async {
+            tokio::try_join!(
+                start_api_proxy(&api_url),
+                start_anydoor_proxy(&anydoor_base_url, Some(cache_dir)),
+            )
+        })
+        .expect("failed to start local reverse proxies");
     let proxy_base_url = proxy.base_url.clone();
-    tracing::info!("local API proxy listening at {proxy_base_url} -> {api_url}");
-
-    let anydoor_proxy = rt
-        .block_on(start_anydoor_proxy(
-            &anydoor_base_url,
-            Some(data_dir.join("anydoor_cache")),
-        ))
-        .expect("failed to start local AnyDoor proxy");
     let anydoor_proxy_url = anydoor_proxy.base_url.clone();
+    tracing::info!("local API proxy listening at {proxy_base_url} -> {api_url}");
     tracing::info!("local AnyDoor proxy listening at {anydoor_proxy_url} -> {anydoor_base_url}");
 
     let app_state = Arc::new(AppState {
@@ -79,6 +78,8 @@ fn main() {
         is_quiting: AtomicBool::new(false),
         last_mail_saved_path: Mutex::new(None),
         embedded_browser_url: Mutex::new(None),
+        embedded_browser_preloading: AtomicBool::new(false),
+        dark_mode: AtomicBool::new(false),
         mail_cancel: Mutex::new(None),
         extract_cancel: Mutex::new(None),
         update_confirm_tx: Mutex::new(None),

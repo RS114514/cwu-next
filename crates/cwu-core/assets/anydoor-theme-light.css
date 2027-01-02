@@ -194,18 +194,15 @@ html.cwu-light #toast {
   }
 }
 
-/* Returning from embedded browser back to Start Screen (1000ms smooth zoom-in + sweep) */
-@keyframes cwuWin8Return {
+/* Cohesive in-place return settle: zero sideways drift so the host reverse-flip card lands pixel-perfectly */
+@keyframes cwuWin8GridReturn {
   0% {
-    opacity: 0;
-    transform: translate3d(110px, 0, 0) scale(0.85);
-  }
-  22% {
-    opacity: 1;
+    opacity: 0.35;
+    transform: scale(0.968);
   }
   100% {
     opacity: 1;
-    transform: translate3d(0, 0, 0) scale(1);
+    transform: scale(1);
   }
 }
 
@@ -225,15 +222,18 @@ html.cwu-light #toast {
   animation-delay: var(--cwu-wave-delay, 0ms);
 }
 
-.nav-item.cwu-win8-return {
-  animation: cwuWin8Return 0.96s var(--cwu-win8-ease) backwards;
-  animation-delay: var(--cwu-wave-delay, 0ms);
+#navGrid.cwu-win8-return-grid {
+  transform-origin: center center;
+  animation: cwuWin8GridReturn 0.46s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+
+.nav-item.cwu-tile-slot-hidden {
+  opacity: 0 !important;
+  transition: none !important;
 }
 
 .cd-card.cwu-win8-in,
-.w-card.cwu-win8-in,
-.cd-card.cwu-win8-return,
-.w-card.cwu-win8-return {
+.w-card.cwu-win8-in {
   animation: cwuWin8CardIn 0.92s var(--cwu-win8-ease) backwards;
   animation-delay: var(--cwu-card-delay, 260ms);
 }
@@ -242,7 +242,7 @@ body:not(.admin) .nav-item {
   will-change: transform, opacity;
   transition:
     transform 0.36s var(--cwu-win8-ease),
-    opacity 0.28s ease;
+    opacity 0.16s ease;
 }
 
 body:not(.admin) .nav-tile {
@@ -284,11 +284,11 @@ body:not(.admin) .nav-item.cwu-tilting .nav-tile {
 
 /* When launching an app, Start Screen tiles cleanly zoom back */
 body.cwu-win8-launching:not(.admin) #navGrid {
-  transform: scale(0.90);
+  transform: scale(0.93);
   opacity: 0;
   transition:
-    transform 0.62s var(--cwu-win8-ease),
-    opacity 0.48s ease;
+    transform 0.56s var(--cwu-win8-ease),
+    opacity 0.42s ease;
 }
 
 body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked {
@@ -308,7 +308,8 @@ body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked {
 .cwu-win8-splash-card {
   position: fixed;
   transform-style: preserve-3d;
-  will-change: transform, left, top, width, height, opacity;
+  -webkit-transform-style: preserve-3d;
+  will-change: transform, left, top, width, height;
   box-shadow: 0 22px 60px rgba(0, 0, 0, 0.30);
   transition:
     left 0.92s var(--cwu-win8-flip-ease),
@@ -362,6 +363,7 @@ body.cwu-win8-launching:not(.admin) .nav-item.cwu-tile-picked {
 @media (prefers-reduced-motion: reduce) {
   .nav-item.cwu-win8-in,
   .nav-item.cwu-win8-return,
+  #navGrid.cwu-win8-return-grid,
   .cd-card.cwu-win8-in,
   .w-card.cwu-win8-in,
   .cd-card.cwu-win8-return,

@@ -6,7 +6,7 @@
   window.loginBaseURL = bootstrap.loginBaseURL || "http://10.181.200.3";
   window.anydoorProxyUrl = bootstrap.anydoorProxyUrl || "";
   window.anydoorBaseUrl = bootstrap.anydoorBaseUrl || "http://10.181.201.182:3008";
-  window.cwuAppVersion = bootstrap.appVersion || "3.0.0-beta.3";
+  window.cwuAppVersion = bootstrap.appVersion || "3.0.0-beta.5";
 
   // Detect platform (allow ?platform=macos|windows|linux override for browser preview)
   let detectedPlatform = bootstrap.platform || "";
@@ -400,15 +400,22 @@
     }
   }
 
-  // ─── Host-Level Full-Bleed Windows 8 Launch & Exit 3D Flip Transitions ───
+  // ─── Host-Level Full-Bleed Windows 8 Launch (Preload-Before-Reveal) & Shared-Element Exit ───
   let lastWin8Launch = null;
   let activeHostStage = null;
   let hostSplashTimer = null;
+  let launchSafetyTimer = null;
+  let launchState = null; // { id, flipDone, pageLoaded, revealed, stage }
+  let launchSeq = 0;
 
   function clearHostSplash() {
     if (hostSplashTimer) {
       clearTimeout(hostSplashTimer);
       hostSplashTimer = null;
+    }
+    if (launchSafetyTimer) {
+      clearTimeout(launchSafetyTimer);
+      launchSafetyTimer = null;
     }
     if (activeHostStage && activeHostStage.parentNode) {
       activeHostStage.parentNode.removeChild(activeHostStage);
@@ -436,6 +443,18 @@
     return window.cwuPlatform === "macos" ? 30 : 32;
   }
 
+  function findSourceFrameRect(sourceWin) {
+    const barH = getBarHeightPx();
+    const frames = document.querySelectorAll("iframe.ad-frame, iframe.subj-frame");
+    for (let i = 0; i < frames.length; i++) {
+      if (frames[i].contentWindow === sourceWin) {
+        return frames[i].getBoundingClientRect();
+      }
+    }
+    if (frames.length > 0) return frames[0].getBoundingClientRect();
+    return { left: 0, top: barH };
+  }
+
   function buildHostSplashDom(info, startExpanded) {
     clearHostSplash();
     const stage = document.createElement("div");
@@ -460,9 +479,17 @@
     front.style.background = info.bg || "#1266bb";
     if (info.svg) {
       front.innerHTML = info.svg;
+      const frontSvg = front.querySelector("svg");
+      if (frontSvg && info.iconSize > 0) {
+        frontSvg.style.width = info.iconSize + "px";
+        frontSvg.style.height = info.iconSize + "px";
+      }
     }
     const frontLbl = document.createElement("div");
     frontLbl.className = "cwu-host-splash-front-label";
+    if (info.fontSize) {
+      frontLbl.style.fontSize = info.fontSize;
+    }
     frontLbl.textContent = info.title || "";
     front.appendChild(frontLbl);
 
@@ -477,6 +504,11 @@
     backTitle.textContent = info.title || "";
     back.appendChild(backTitle);
 
+    const dots = document.createElement("div");
+    dots.className = "cwu-host-splash-dots";
+    dots.innerHTML = "<span></span><span></span><span></span><span></span><span></span>";
+    back.appendChild(dots);
+
     card.appendChild(front);
     card.appendChild(back);
     stage.appendChild(card);
@@ -485,25 +517,39 @@
     return { stage, card };
   }
 
+  function tryRevealPreloadedBrowser() {
+    if (!launchState || launchState.revealed) return;
+    if (!launchState.flipDone || !launchState.pageLoaded) return;
+    launchState.revealed = true;
+    if (launchSafetyTimer) {
+      clearTimeout(launchSafetyTimer);
+      launchSafetyTimer = null;
+    }
+    const st = launchState;
+    window.ipcRenderer.send("browser.reveal");
+    const card = st.stage ? st.stage.querySelector(".cwu-host-splash-card") : null;
+    if (card) card.classList.add("is-landed");
+    // Keep fading splash briefly (~120ms) while native child WebView composites its already-loaded frame
+    hostSplashTimer = setTimeout(function () {
+      if (activeHostStage === st.stage) {
+        clearHostSplash();
+      }
+      postToAnydoorFrames({ type: "cwu:win8-cleanup" });
+    }, 120);
+  }
+
   function startWin8HostLaunch(payload, sourceWin) {
     const reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     const url = String(payload.url || "");
     const title = String(payload.title || "");
     if (!url) return;
     if (reduced) {
-      window.ipcRenderer.send("webview.open", { url: url, title: title });
+      window.ipcRenderer.send("webview.open", { url: url, title: title, preload: false });
       return;
     }
 
     const barH = getBarHeightPx();
-    let frameRect = { left: 0, top: barH };
-    const frames = document.querySelectorAll("iframe.ad-frame, iframe.subj-frame");
-    for (let i = 0; i < frames.length; i++) {
-      if (frames[i].contentWindow === sourceWin) {
-        frameRect = frames[i].getBoundingClientRect();
-        break;
-      }
-    }
+    const frameRect = findSourceFrameRect(sourceWin);
     const r = payload.rect || {};
     const info = {
       left: Math.round(frameRect.left + (Number(r.left) || 0)),
@@ -512,14 +558,28 @@
       height: Math.max(40, Math.round(Number(r.height) || 80)),
       bg: String(payload.bg || "#1266bb"),
       svg: String(payload.svg || ""),
+      iconSize: Number(payload.iconSize) || 0,
+      fontSize: String(payload.fontSize || ""),
       title: title,
     };
     lastWin8Launch = info;
 
     const { stage, card } = buildHostSplashDom(info, false);
+    const seq = ++launchSeq;
+    launchState = {
+      id: seq,
+      flipDone: false,
+      pageLoaded: false,
+      revealed: false,
+      stage: stage,
+    };
+
+    // Start hidden preload IMMEDIATELY in parallel with the 180° flip so the page is ready when flip lands!
+    window.ipcRenderer.send("webview.open", { url: url, title: title, preload: true });
+
     requestAnimationFrame(function () {
       requestAnimationFrame(function () {
-        if (activeHostStage !== stage) return;
+        if (!launchState || launchState.id !== seq) return;
         stage.classList.add("is-scrim");
         card.style.left = "0px";
         card.style.top = "0px";
@@ -529,21 +589,41 @@
       });
     });
 
-    // Open native child WebView right as the full-bleed flip finishes (exact same bounds -> zero flash)
+    // When the 180° flip lands (860ms): reveal immediately if loaded, otherwise show subtle Metro dots
     hostSplashTimer = setTimeout(function () {
-      window.ipcRenderer.send("webview.open", { url: url, title: title });
-      hostSplashTimer = setTimeout(function () {
-        clearHostSplash();
-        postToAnydoorFrames({ type: "cwu:win8-cleanup" });
-      }, 480);
-    }, 820);
+      if (!launchState || launchState.id !== seq) return;
+      launchState.flipDone = true;
+      if (launchState.pageLoaded) {
+        tryRevealPreloadedBrowser();
+      } else {
+        stage.classList.add("is-loading");
+      }
+    }, 860);
+
+    // Safety cap: if a slow external resource never fires load-finished within 8s, reveal anyway
+    launchSafetyTimer = setTimeout(function () {
+      if (!launchState || launchState.id !== seq || launchState.revealed) return;
+      launchState.flipDone = true;
+      launchState.pageLoaded = true;
+      tryRevealPreloadedBrowser();
+    }, 8000);
   }
 
   let pendingExitAnim = false;
+  let exitTargetRect = null;
+
   function closeBrowserWithWin8Exit() {
+    launchState = null;
+    if (launchSafetyTimer) {
+      clearTimeout(launchSafetyTimer);
+      launchSafetyTimer = null;
+    }
     const reduced = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (!reduced && lastWin8Launch) {
       pendingExitAnim = true;
+      exitTargetRect = null;
+      // Ask iframe to hide ONLY the returning tile slot and report its live pixel rect (handles resize/scroll)
+      postToAnydoorFrames({ type: "cwu:prepare-return" });
       // Mount full-bleed splash BEHIND the closing child WebView so there is zero flash frame
       buildHostSplashDom(lastWin8Launch, true);
     }
@@ -555,7 +635,22 @@
     if (!d || typeof d !== "object") return;
     if (d.type === "cwu:win8-launch" && d.url) {
       startWin8HostLaunch(d, ev.source);
+    } else if (d.type === "cwu:return-target" && d.rect) {
+      const barH = getBarHeightPx();
+      const frameRect = findSourceFrameRect(ev.source);
+      exitTargetRect = {
+        left: Math.round(frameRect.left + (Number(d.rect.left) || 0)),
+        top: Math.round(frameRect.top - barH + (Number(d.rect.top) || 0)),
+        width: Math.max(40, Math.round(Number(d.rect.width) || 140)),
+        height: Math.max(40, Math.round(Number(d.rect.height) || 80)),
+      };
     }
+  });
+
+  window.ipcRenderer.on("browser.loaded", function () {
+    if (!launchState || launchState.revealed) return;
+    launchState.pageLoaded = true;
+    tryRevealPreloadedBrowser();
   });
 
   window.ipcRenderer.on("browser.state", function (_evt, payload) {
@@ -569,30 +664,37 @@
     };
     renderBrowserBar();
     if (wasOpen && !nextOpen) {
+      launchState = null;
       const stage = activeHostStage;
       const card = stage ? stage.querySelector(".cwu-host-splash-card") : null;
-      const info = lastWin8Launch;
-      const doExit = pendingExitAnim && stage && card && info;
+      const doExit = pendingExitAnim && stage && card && lastWin8Launch;
       pendingExitAnim = false;
 
-      // Wait one frame for native child WebView to detach, then reverse-flip smoothly & slide tiles back
+      // Wait for native child WebView to detach, then reverse-flip directly onto exact live tile slot
       setTimeout(function () {
         requestAnimationFrame(function () {
           postToAnydoorFrames({ type: "cwu:browser-closed" });
           if (doExit) {
-            stage.classList.remove("is-scrim");
+            const target = exitTargetRect || lastWin8Launch;
+            stage.classList.remove("is-scrim", "is-loading");
             card.classList.add("is-exiting");
             card.classList.remove("is-expanded");
-            card.style.left = info.left + "px";
-            card.style.top = info.top + "px";
-            card.style.width = info.width + "px";
-            card.style.height = info.height + "px";
-            hostSplashTimer = setTimeout(clearHostSplash, 760);
+            card.style.left = target.left + "px";
+            card.style.top = target.top + "px";
+            card.style.width = target.width + "px";
+            card.style.height = target.height + "px";
+            // Right as the card lands flush on the tile slot, reveal the real tile and crossfade out cleanly
+            hostSplashTimer = setTimeout(function () {
+              postToAnydoorFrames({ type: "cwu:return-landed" });
+              card.classList.add("is-landed");
+              hostSplashTimer = setTimeout(clearHostSplash, 150);
+            }, 620);
           } else {
+            postToAnydoorFrames({ type: "cwu:return-landed" });
             clearHostSplash();
           }
         });
-      }, 40);
+      }, 35);
     }
   });
 

@@ -119,6 +119,7 @@
   } catch (_) {}
 
   var animatedTiles = new WeakSet();
+  var lastLaunchedAnchor = null;
 
   function cleanupWin8Splash() {
     if (document.body) document.body.classList.remove("cwu-win8-launching");
@@ -126,17 +127,34 @@
     for (var i = 0; i < picked.length; i++) picked[i].classList.remove("cwu-tile-picked");
   }
 
+  function revealReturningSlot() {
+    var hidden = document.querySelectorAll(".cwu-tile-slot-hidden");
+    for (var i = 0; i < hidden.length; i++) hidden[i].classList.remove("cwu-tile-slot-hidden");
+  }
+
   function launchWin8HostSplash(anchor, url, label) {
     cleanupWin8Splash();
+    revealReturningSlot();
+    lastLaunchedAnchor = anchor;
     var body = document.body;
     var tile = anchor.querySelector(".nav-tile") || anchor;
-    var rect = tile.getBoundingClientRect();
+    var rect = anchor.getBoundingClientRect();
     var bg = "#1266bb";
+    var fontSize = "";
+    var iconSize = 0;
     try {
       bg = window.getComputedStyle(tile).backgroundColor || bg;
+      var labelEl = tile.querySelector(".nav-label");
+      var innerEl = tile.querySelector(".tile-inner");
+      fontSize = window.getComputedStyle(labelEl || innerEl || tile).fontSize || "";
     } catch (_) {}
     var svgEl = tile.querySelector("svg");
     var svgMarkup = svgEl ? svgEl.outerHTML : "";
+    if (svgEl) {
+      try {
+        iconSize = Math.round(svgEl.getBoundingClientRect().width) || 0;
+      } catch (_) {}
+    }
 
     if (body) {
       body.classList.add("cwu-win8-launching");
@@ -150,6 +168,8 @@
         title: label || "",
         bg: bg,
         svg: svgMarkup,
+        fontSize: fontSize,
+        iconSize: iconSize,
         rect: {
           left: rect.left,
           top: rect.top,
@@ -159,6 +179,35 @@
       },
       "*"
     );
+  }
+
+  function prepareWin8ReturnTarget() {
+    cleanupWin8Splash();
+    revealReturningSlot();
+    if (!lastLaunchedAnchor || !document.contains(lastLaunchedAnchor)) return;
+    var grid = document.getElementById("navGrid");
+    if (grid) grid.classList.remove("cwu-win8-return-grid");
+    lastLaunchedAnchor.classList.remove("cwu-win8-in");
+    void lastLaunchedAnchor.offsetWidth;
+    // Measure resting un-transformed outer anchor rect so the host card lands pixel-accurately
+    var rect = lastLaunchedAnchor.getBoundingClientRect();
+    if (!reducedMotion && !(document.body && document.body.classList.contains("admin"))) {
+      lastLaunchedAnchor.classList.add("cwu-tile-slot-hidden");
+    }
+    if (window.parent && window.parent !== window && rect.width > 0 && rect.height > 0) {
+      window.parent.postMessage(
+        {
+          type: "cwu:return-target",
+          rect: {
+            left: rect.left,
+            top: rect.top,
+            width: rect.width,
+            height: rect.height
+          }
+        },
+        "*"
+      );
+    }
   }
 
   function computeColumnSlideDelays(items, stepMs, maxMs) {
@@ -210,26 +259,16 @@
 
   function replayWin8Return() {
     cleanupWin8Splash();
-    if (reducedMotion) return;
+    if (reducedMotion) {
+      revealReturningSlot();
+      return;
+    }
     if (document.body && document.body.classList.contains("admin")) return;
-    var items = Array.prototype.slice.call(document.querySelectorAll("#navGrid .nav-item, .nav-item"));
-    var cards = Array.prototype.slice.call(document.querySelectorAll(".cd-card, .w-card"));
-    if (!items.length && !cards.length) return;
-    for (var i = 0; i < items.length; i++) {
-      items[i].classList.remove("cwu-tile-picked", "cwu-win8-in", "cwu-win8-return");
-    }
-    for (var c = 0; c < cards.length; c++) {
-      cards[c].classList.remove("cwu-win8-in", "cwu-win8-return");
-    }
-    computeColumnSlideDelays(items, 70, 390);
-    void document.body.offsetWidth;
-    for (var j = 0; j < items.length; j++) {
-      items[j].classList.add("cwu-win8-return");
-    }
-    for (var k = 0; k < cards.length; k++) {
-      cards[k].style.setProperty("--cwu-card-delay", (240 + k * 80) + "ms");
-      cards[k].classList.add("cwu-win8-return");
-    }
+    var grid = document.getElementById("navGrid");
+    if (!grid) return;
+    grid.classList.remove("cwu-win8-return-grid");
+    void grid.offsetWidth;
+    grid.classList.add("cwu-win8-return-grid");
   }
 
   function initWin8Animations() {
@@ -248,12 +287,18 @@
     });
 
     // Subtle Windows 8 Metro press tilt (max ±4.5deg, clean center press)
+    // Cache tile rect on pointerdown & throttle updates via rAF for zero-reflow 120fps motion
     var activeTile = null;
-    function applyTilt(item, clientX, clientY) {
-      var r = item.getBoundingClientRect();
-      if (!r.width || !r.height) return;
-      var nx = Math.max(-1, Math.min(1, ((clientX - r.left) / r.width) * 2 - 1));
-      var ny = Math.max(-1, Math.min(1, ((clientY - r.top) / r.height) * 2 - 1));
+    var activeTileRect = null;
+    var tiltRaf = 0;
+    var pendingX = 0;
+    var pendingY = 0;
+    function flushTilt() {
+      tiltRaf = 0;
+      if (!activeTile || !activeTileRect || !activeTileRect.width || !activeTileRect.height) return;
+      var r = activeTileRect;
+      var nx = Math.max(-1, Math.min(1, ((pendingX - r.left) / r.width) * 2 - 1));
+      var ny = Math.max(-1, Math.min(1, ((pendingY - r.top) / r.height) * 2 - 1));
       var dist = Math.hypot(nx, ny);
       var transform;
       if (dist < 0.35) {
@@ -263,13 +308,23 @@
         var ry = (nx * 4.5).toFixed(2);
         transform = "perspective(700px) rotateX(" + rx + "deg) rotateY(" + ry + "deg) scale(0.975)";
       }
-      item.style.setProperty("--cwu-tilt", transform);
+      activeTile.style.setProperty("--cwu-tilt", transform);
+    }
+    function scheduleTilt(clientX, clientY) {
+      pendingX = clientX;
+      pendingY = clientY;
+      if (!tiltRaf) tiltRaf = requestAnimationFrame(flushTilt);
     }
     function releaseTilt() {
+      if (tiltRaf) {
+        cancelAnimationFrame(tiltRaf);
+        tiltRaf = 0;
+      }
       if (!activeTile) return;
       activeTile.classList.remove("cwu-tilting");
       activeTile.style.removeProperty("--cwu-tilt");
       activeTile = null;
+      activeTileRect = null;
     }
     document.addEventListener("pointerdown", function (e) {
       if (e.button !== 0) return;
@@ -278,12 +333,15 @@
       var item = e.target.closest(".nav-item");
       if (!item) return;
       activeTile = item;
+      activeTileRect = item.getBoundingClientRect();
       item.classList.add("cwu-tilting");
-      applyTilt(item, e.clientX, e.clientY);
+      pendingX = e.clientX;
+      pendingY = e.clientY;
+      flushTilt();
     }, true);
     document.addEventListener("pointermove", function (e) {
       if (!activeTile) return;
-      applyTilt(activeTile, e.clientX, e.clientY);
+      scheduleTilt(e.clientX, e.clientY);
     }, true);
     document.addEventListener("pointerup", releaseTilt, true);
     document.addEventListener("pointercancel", releaseTilt, true);
@@ -443,8 +501,12 @@
     if (!d || typeof d !== "object") return;
     if (d.type === "cwu:theme" && typeof d.dark === "boolean") {
       applyTheme(d.dark);
+    } else if (d.type === "cwu:prepare-return") {
+      prepareWin8ReturnTarget();
     } else if (d.type === "cwu:browser-closed") {
       replayWin8Return();
+    } else if (d.type === "cwu:return-landed") {
+      revealReturningSlot();
     } else if (d.type === "cwu:win8-cleanup") {
       cleanupWin8Splash();
     }
